@@ -61,9 +61,10 @@ test("Delete Google content pressed twice, then after new words", async ({}, tes
     const was = { text: readFileSync(file, "utf8"), ino: statSync(file).ino };
     for (const name of [SAVED_OUTSIDE_DATA_WORDS.delete, SAVED_OUTSIDE_DATA_WORDS.confirm])
       await pressKey(row.getByRole("button", { name, exact: true }), "Enter");
-    // The answer of an earlier press may read the same, so this one's is read once the row has settled.
-    await page.waitForTimeout(3_000);
-    await expect(row.getByText(SAVED_OUTSIDE_DATA_WORDS.pending)).toHaveCount(0);
+    // The row offers Delete again only once this press has its answer.
+    await expect(
+      row.getByRole("button", { name: SAVED_OUTSIDE_DATA_WORDS.delete, exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
     const said = (await row.innerText()).match(
       /(Deleted from [^.]*\.|Nothing left to delete\.)/,
     )?.[0];
