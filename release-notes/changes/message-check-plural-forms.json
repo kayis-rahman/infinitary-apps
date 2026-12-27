@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "message-check-plural-forms",
+      "reason": "List each language's plural forms in the message compiler so its check passes on every Node version; only how the project is built and checked changes."
+    }
+  ]
+}

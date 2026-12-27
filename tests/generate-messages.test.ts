@@ -107,6 +107,19 @@ describe("the message compiler", () => {
     );
   });
 
+  // The task "generating message files succeeds on every Node version the
+  // project accepts": CLDR 49 (Node 26.13) lists `one` for Vietnamese and
+  // earlier releases do not, so the runtime's rules cannot decide.
+  it("asks Vietnamese for `other` alone, whatever the runtime's plural rules list", () => {
+    const rules = vi.spyOn(Intl.PluralRules.prototype, "resolvedOptions").mockReturnValue({
+      ...new Intl.PluralRules("en").resolvedOptions(),
+      pluralCategories: ["one", "other"],
+    });
+    const { problems } = compileCatalogs({ en: english, vi: readCatalogs().vi ?? "" });
+    rules.mockRestore();
+    expect(problems).toEqual([]);
+  });
+
   it("refuses a hand-written pseudo-language and a placeholder that is not one", () => {
     const { problems } = compileCatalogs({
       en: JSON.stringify({ ...catalog, fileAdd: "Add {file name}" }),
