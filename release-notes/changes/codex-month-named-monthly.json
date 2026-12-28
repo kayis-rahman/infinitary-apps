@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "codex-month-named-monthly",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "A free Codex account's 30-day allowance reads as monthly",
+      "body": "Settings no longer calls the 30-day allowance of a free Codex account a five-hour session. It reads as monthly.",
+      "noPicture": "Only the label on the existing allowance meter changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

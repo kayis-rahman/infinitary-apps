@@ -77,6 +77,29 @@ describe("provider parsers", () => {
     });
   });
 
+  // PERS-77: a free account's reading names its one window as 720 hours.
+  it("names a free Codex plan's 30-day window monthly, down to its last hour", () => {
+    for (const resetAfter of [2_332_800, 3600]) {
+      const parsed = parseCodexUsage(
+        {
+          plan_type: "free",
+          rate_limit: {
+            primary_window: {
+              used_percent: 0,
+              limit_window_seconds: 2_592_000,
+              reset_after_seconds: resetAfter,
+            },
+            secondary_window: null,
+          },
+        },
+        NOW,
+      );
+      expect(parsed.windows.map(({ id, label }) => ({ id, label }))).toEqual([
+        { id: "monthly", label: "monthly" },
+      ]);
+    }
+  });
+
   it("names a Codex slot by its position only when it gives no length", () => {
     const parsed = parseCodexUsage(
       {

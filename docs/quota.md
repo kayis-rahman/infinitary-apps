@@ -37,6 +37,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
     `tests/e2e/quota-live-sensor.spec.ts` is an e2e that does NOT use the fixture seam: it runs the real `createQuotaFetcher` against a local stub of the vendor endpoint (`INFINITARY_CLAUDE_USAGE_URL`, `INFINITARY_GROK_USAGE_URL`, `INFINITARY_GROK_KEY_URL`, `INFINITARY_KIMI_USAGE_URL`, dev/e2e-gated exactly like `INFINITARY_QUOTA_FIXTURE_DIR`).
     `tests/e2e/opencode-go.spec.ts` does the same for OpenCode Go's reading through `INFINITARY_OPENCODE_GO_USAGE_URL`.
     Two provider defects reached the captain twice because that layer had none.
+    Codex names each window by its own length, five hours, seven days or a month (a free plan's 30 days); only a window with no length is named by its slot.
     Codex's reading (`providers/codex.ts`,
     `chatgpt.com/backend-api/wham/usage`) has no override:
     a test run's network fence (`tests/helpers/networkFence.cjs`) keeps a seeded Codex sign-in from reaching ChatGPT.

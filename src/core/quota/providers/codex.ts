@@ -138,10 +138,17 @@ function windowSecondsOf(slot: Record<string, unknown>): number | undefined {
   );
 }
 
-function durationId(slot: Record<string, unknown>): "five_hour" | "weekly" | undefined {
+// A month is 28 to 31 days; a free plan sends a 30-day allowance as its primary slot.
+const MONTH_MIN_SECONDS = 28 * 86_400;
+const MONTH_MAX_SECONDS = 31 * 86_400;
+
+function durationId(slot: Record<string, unknown>): "five_hour" | "weekly" | "monthly" | undefined {
   const seconds = windowSecondsOf(slot);
   if (seconds === SESSION_WINDOW_SECONDS) return "five_hour";
   if (seconds === WEEKLY_WINDOW_SECONDS) return "weekly";
+  if (seconds !== undefined && seconds >= MONTH_MIN_SECONDS && seconds <= MONTH_MAX_SECONDS) {
+    return "monthly";
+  }
   return undefined;
 }
 
@@ -153,6 +160,7 @@ function slotId(key: string, slot: Record<string, unknown>): string {
 function labelFor(id: string): string {
   if (id.includes("five_hour") || id === "five_hour") return "session";
   if (id.includes("weekly") || id === "weekly") return "weekly";
+  if (id.includes("monthly")) return "monthly";
   return id.replaceAll("_", " ");
 }
 
