@@ -3,6 +3,7 @@ import { asNumber, asString } from "./json";
 
 export const SESSION_WINDOW_SECONDS = 18_000;
 export const WEEKLY_WINDOW_SECONDS = 604_800;
+export const MONTH_WINDOW_SECONDS = 2_592_000;
 const PACE_DEADBAND = 1;
 
 export type PaceStatus = NonNullable<QuotaWindowView["pace"]>;
