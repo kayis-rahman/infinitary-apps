@@ -139,7 +139,7 @@ export class ReviewReads {
   async refreshReview(
     task: TaskRuntime,
     rows: readonly number[] = [],
-    held?: ReviewRead,
+    held: () => ReviewRead | undefined = () => undefined,
   ): Promise<ReviewServed | undefined> {
     try {
       return await this.readAssignment(task, rows, held);
@@ -161,13 +161,15 @@ export class ReviewReads {
    * A turn whose `rows` open a new conversation is served the assignment even when it
    * is still the first one, unless the restart reason carries the review section itself:
    * a review's carries only the rest of its brief (`CrewSessions.recordRestart`).
-   * `held` is what this very conversation already read of its assignment: a turn then
-   * serves only what changed since (`renderReviewHandoff`), and nothing when nothing did.
+   * `held` answers what this very conversation read of its assignment and still holds: a
+   * turn then serves only what changed since (`renderReviewHandoff`), and nothing when
+   * nothing did. It is asked again after the last await, since a fold or a reopen meanwhile
+   * takes that read away.
    */
   private async readAssignment(
     task: TaskRuntime,
     rows: readonly number[],
-    held: ReviewRead | undefined,
+    held: () => ReviewRead | undefined,
   ): Promise<ReviewServed | undefined> {
     const restarted = rows.some((id) => {
       const facts = this.host.options.inbox.get(id)?.facts;
@@ -181,14 +183,14 @@ export class ReviewReads {
         "This review started on another computer. Close it and commission a new review on the builder's computer.",
       );
     // A new conversation read nothing of the assignment, whatever the old one held.
-    const read = restarted ? undefined : held;
+    const before = restarted ? undefined : held();
     // The first assignment is already prepared and briefed at commission.
     // Keep it through retries while the builder's head is still that one;
     // a turn after a first turn that ended with no report, such as a
     // provider failure, takes the builder's newer commit like any later
     // turn (INF-3141). A head that cannot be read then keeps the prepared one.
     const firstAssignment = keepsFirstAssignment(review);
-    const facts = await this.host.reviewFacts(builder, read?.head).catch((caught: unknown) => {
+    const facts = await this.host.reviewFacts(builder, before?.head).catch((caught: unknown) => {
       if (firstAssignment) return undefined;
       throw caught;
     });
@@ -196,7 +198,9 @@ export class ReviewReads {
       const kept = restarted ? renderKeptAppToolMentions(review.prompt) : "";
       return kept ? { text: kept } : undefined;
     }
-    if (firstAssignment && !restarted && facts.headSha === review.delivery?.headSha)
+    // A conversation that lost its read meanwhile no longer holds the brief either.
+    const lost = before !== undefined && held() === undefined;
+    if (firstAssignment && !restarted && !lost && facts.headSha === review.delivery?.headSha)
       return this.briefedRead(review, builder, facts);
     const approval = currentCarefulApproval(builder);
     if (
@@ -249,6 +253,7 @@ export class ReviewReads {
     // A review assigned at a repair's version its crewmate declared unknown settles that repair.
     if (facts.repair) this.host.claimRepair(builder.id, review.id, facts.headSha);
     const built = this.briefParts(review, builder, facts);
+    const read = held() ? before : undefined;
     if (read) {
       // The same conversation read an earlier assignment: only what changed since.
       const text = renderReviewHandoff({

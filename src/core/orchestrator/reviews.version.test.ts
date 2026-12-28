@@ -584,6 +584,52 @@ describe("a review bound to the version it read (INF-3141)", () => {
     }
   });
 
+  // INA-8 (task goal: "A reviewer conversation that folds or reopens while its turn's review
+  // refresh is awaited is served the whole assignment, shown by a test").
+  it.each([
+    ["folds", "after its first report"],
+    ["reopens", "after its first report"],
+    ["folds", "before any report"],
+    ["reopens", "before any report"],
+  ])(
+    "serves a reviewer the whole assignment when its conversation %s while the refresh is awaited, %s",
+    async (lost, when) => {
+      const h = await commissioned();
+      try {
+        const brief = h.reviewer.promptCalls[0] ?? "";
+        h.reviewer.emit({
+          type: "input_read",
+          textSha256: createHash("sha256").update(brief).digest("hex"),
+          ...(h.reviewer.promptOrders[0] ? { order: h.reviewer.promptOrders[0] } : {}),
+        });
+        const reported = when === "after its first report";
+        if (reported) await reportTurn(h.reviewer, h.reviewId, "Read the meter test.");
+        else {
+          h.reviewer.emit({ type: "turn_failed", taskId: h.reviewId, error: "Internal error" });
+          h.reviewer.emit({ type: "turn_end", taskId: h.reviewId });
+          h.reviewer.finishPrompt();
+          await tick();
+        }
+        const head = reported ? NEW : OLD;
+        vi.mocked(h.workspace.branchHead).mockResolvedValue(head);
+        // The head read is one of the refresh's own awaits, so what happens in it is mid-refresh.
+        vi.mocked(h.workspace.branchHead).mockImplementationOnce(async () => {
+          if (lost === "folds") h.reviewer.emit({ type: "context_compacted", turn: "unknown" });
+          else h.supervisor.placedReopened(h.reviewId);
+          return head;
+        });
+        await h.supervisor.steer.steerCrewmate(h.reviewId, "Look at the meter test again.");
+        await vi.waitFor(() => expect(h.reviewer.promptCalls).toHaveLength(2));
+        const handoff = h.reviewer.promptCalls[1] ?? "";
+        expect(handoff).toContain(REVIEW_BRIEF_OPENING);
+        expect(handoff).toContain("Intent: fix. Committed.");
+        expect(handoff).not.toContain("Your review assignment changed since you last read it");
+      } finally {
+        h.repo.dispose();
+      }
+    },
+  );
+
   // INF-11899's plan, part b: a reviewer conversation that read its assignment is handed only
   // what changed since, and a conversation that starts over reads the whole assignment with
   // the builder's newest report and none of its earlier ones.

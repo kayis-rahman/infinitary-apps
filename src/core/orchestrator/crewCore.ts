@@ -120,7 +120,7 @@ export type CrewCore = {
   refreshReview(
     task: TaskRuntime,
     rows?: readonly number[],
-    held?: ReviewRead,
+    held?: () => ReviewRead | undefined,
   ): Promise<ReviewServed | undefined>;
   /** The builder a review task reads: its parent, the one stored join. */
   reviewBuilderOf(record: PlacementRecord | undefined): TaskRecord | undefined;

@@ -44,6 +44,7 @@ A review started before this rule keeps the brief it was started with.
 
 The host keeps what a reviewer conversation last read of its assignment (`ReviewRead`, `src/core/orchestrator/reviewHandoff.ts`): a digest of each part, the checklist, a digest of each served validation entry and of each review history entry.
 It is held on the running task beside the conversation's id (`heldReview`), marked read the way the standing directions are (`crewDirections.ts`), and no longer counts once the conversation is summarized, renewed or reopened.
+The turn asks for it again after the refresh's last await, so a summary or reopen during the refresh serves the whole assignment.
 
 A later turn whose assignment changed is served only the difference (`renderReviewHandoff`):
 

@@ -294,7 +294,7 @@ export class CrewTurns {
       const computers = computersNoteFor(this.core, task.id, task);
       const timeZone = timeZoneNoteFor(this.core, task.id, task);
       // What this very conversation read of its assignment, while it still holds it.
-      const heldReview =
+      const heldReview = () =>
         foldsHeard &&
         task.heldReview?.read === true &&
         task.heldReview.conversation === task.session?.sessionId

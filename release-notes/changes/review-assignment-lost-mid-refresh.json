@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "review-assignment-lost-mid-refresh",
+      "reason": "A reviewer conversation that is summarized or reopened while its assignment is being refreshed is served the whole assignment again. The window is brief and nothing on screen or in what a person does changes."
+    }
+  ]
+}
