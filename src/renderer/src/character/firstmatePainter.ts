@@ -8,7 +8,7 @@ import {
   placeBlackholeVertices,
 } from "./blackhole";
 import {
-  CALM_REST,
+  CALM,
   type CalmLights,
   createCalmLights,
   drawRingLight,
@@ -79,6 +79,7 @@ import {
   stormLanded,
 } from "./meteors";
 import { noticeFrame } from "./notice";
+import { drawOrb, ORB, type OrbRipple, orbLoose, orbPoint, orbRing } from "./orb";
 import { prefersReducedMotion } from "./reducedMotion";
 import { drawReplyGarnish, isReplyEmote, type ReplyFrame, replyFrame } from "./replies";
 import { drawSaturnOver, drawSaturnUnder, placeSaturnVertices, type SaturnLayout } from "./saturn";
@@ -102,15 +103,13 @@ import {
   warpPose,
 } from "./warp";
 
-// The Firstmate: a 4D tesseract projection of lines and dots with a pair of
-// soft-light eyes in the inner cell - the captain-approved character design
-// (spec and review record: firstmate/data/fm3000-character-animation-
-// prototypes-s1/report.md). An explicit state machine (./machine) drives it:
-// idle = near-still drift with wandering gaze and occasional fidgets;
-// listening = the shapeshift flat into two hexagons (the inner square's
-// vertices sink away - captain's call) standing still in the app icon's pose
-// while their light breathes slowly (./calm); working = fast double rotation +
-// shimmer with wires heated to ember. Heat rides the machine's busy
+// The Firstmate: a liquid orb of three rippling rings (./orb) with a pair of
+// soft-light eyes inside - the captain-approved character design. An explicit
+// state machine (./machine) drives it: idle = a slow ripple with wandering gaze
+// and occasional fidgets; listening = the ripple settles to three still circles
+// while their light breathes slowly (./calm); working = a fast, deep ripple +
+// shimmer with the rings heated to ember. An emote that draws a figure takes
+// the body apart into 16 points and the strands between them. Heat rides the machine's busy
 // parameter rather than the state, so listening or an emote mid-turn runs
 // hot and cools in place when the turn ends. One-shot emotes (greet, celebrate, ponder,
 // confused, and a fidget pool: roll, yawn, orbit, the five sky fidgets of
@@ -216,6 +215,9 @@ const CRYSTAL_TARGETS: Partial<StateTargets> = {
 
 type Rgb = [number, number, number];
 
+/** One ring's sample indices, for the ring light. */
+const OUTLINE = Array.from({ length: ORB.samples }, (_, i) => i);
+
 function fmRgba(color: string, alpha: number): string {
   const c = color.trim();
   if (c[0] === "#") {
@@ -248,27 +250,8 @@ function fmRgbaOf(c: Rgb, alpha: number): string {
   return `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${alpha})`;
 }
 
-function tesseract(): { v: number[][]; e: [number, number][] } {
-  const v: number[][] = [];
-  for (let i = 0; i < 16; i++)
-    v.push([i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, i & 8 ? 1 : -1]);
-  const e: [number, number][] = [];
-  for (let i = 0; i < 16; i++) {
-    for (let j = i + 1; j < 16; j++) {
-      let d = 0;
-      for (let k = 0; k < 4; k++) if (v[i]?.[k] !== v[j]?.[k]) d++;
-      if (d === 1) e.push([i, j]);
-    }
-  }
-  return { v, e };
-}
-
-const { v: FM_V, e: FM_E } = tesseract();
-// Listening form (TARS-style shapeshift): the vertices reassemble into two
-// concentric hexagons standing in the app icon's pose (CALM_REST) - true cycles of the tesseract graph,
-// so the wires glide into rings. The third cycle (an inner square in the
-// original design) no longer forms: its four vertices sink to the center and
-// fade, leaving the plane behind the eyes clear (captain's call).
+// The 16 points an emote moves, by the ring each rests on: six on the outer
+// ring, six on the middle one, four on the inner one, each list going round.
 const FM_RINGS = [
   [0, 1, 5, 4, 12, 8],
   [9, 11, 10, 14, 15, 13],
@@ -281,13 +264,14 @@ FM_RINGS.forEach((cyc, ri) => {
     FM_FLAT[vertex] = { ri, k, n: cyc.length };
   });
 });
-// Radius per surviving ring.
-const FM_RING_R = [1, 0.62];
-const FM_RINGEDGE = FM_E.map(([p, q]) => {
-  const a = FM_FLAT[p] as FlatSlot;
-  const b = FM_FLAT[q] as FlatSlot;
-  return a.ri === b.ri && a.ri < 2 && ((a.k + 1) % a.n === b.k || (b.k + 1) % b.n === a.k);
-});
+/** The strands between the points: each ring's own cycle. */
+const FM_E: [number, number][] = FM_RINGS.flatMap((cyc) =>
+  cyc.map((v, k): [number, number] => [v, cyc[(k + 1) % cyc.length] as number]),
+);
+/** How near each ring's points read, which the emotes colour and layer by (positive is near). */
+const FM_RING_W = [1, 0.4, -1];
+/** The points' depth at rest, in the range the placers expect. */
+const FM_DEPTH = 1.1;
 
 // Black-hole spiral slots follow the same ring cycles (square innermost,
 // then the hexagons), so consecutive slots are graph neighbors and the wires
@@ -308,10 +292,9 @@ const BH_LAYOUT: BhLayout = {
   order: [...Array(16).keys()].sort((a, b) => (BH_RANK[a] ?? 0) - (BH_RANK[b] ?? 0)),
 };
 
-// The crystal (./crystal) lifts the listening form's rings into a standing
-// bipyramid: the outer hexagon is its equator, the inner one its twisted
-// inner ring, and the retired square gives two apexes and two sinking
-// vertices.
+// The crystal (./crystal) lifts the points into a standing bipyramid: the outer
+// ring is its equator, the middle one its twisted inner ring, and the inner four
+// give two apexes and two sinking vertices.
 const CR_LAYOUT: CrLayout = {
   equator: FM_RINGS[0] as number[],
   inner: FM_RINGS[1] as number[],
@@ -320,15 +303,15 @@ const CR_LAYOUT: CrLayout = {
 };
 const CR_EDGES = crystalEdges(CR_LAYOUT);
 
-// Saturn (./saturn) reads the listening rings too: the outer hexagon is the
-// A ring, the inner one the B ring, the retired square the globe's belt.
+// Saturn (./saturn) reads the rings too: the outer one is the A ring, the
+// middle one the B ring, the inner four the globe's belt.
 const SAT_LAYOUT: SaturnLayout = {
   outer: FM_RINGS[0] as number[],
   inner: FM_RINGS[1] as number[],
   belt: FM_RINGS[2] as number[],
 };
 
-/** Projected vertex: screen x, screen y, depth scale, 4D w. */
+/** A point: screen x, screen y, depth scale, nearness (FM_RING_W). */
 type Pt = [number, number, number, number];
 
 // Every primitive is resolved once per frame into these scratch buffers, then
@@ -340,11 +323,11 @@ const edgeAlpha = new Float64Array(FM_E.length);
 const edgeMix = new Float64Array(FM_E.length);
 const edgeCore = new Uint8Array(FM_E.length);
 const edgeCoreAlpha = new Float64Array(FM_E.length);
-const dotAlpha = new Float64Array(FM_V.length);
-const dotMix = new Float64Array(FM_V.length);
-const dotR = new Float64Array(FM_V.length);
-const dotCore = new Uint8Array(FM_V.length);
-const dotCoreAlpha = new Float64Array(FM_V.length);
+const dotAlpha = new Float64Array(16);
+const dotMix = new Float64Array(16);
+const dotR = new Float64Array(16);
+const dotCore = new Uint8Array(16);
+const dotCoreAlpha = new Float64Array(16);
 // How far each vertex has wound into the black hole's disc or settled on a
 // sky figure; the black hole's placer fills it (zeros when it is not
 // playing) and the sky placers write it when theirs is.
@@ -361,13 +344,13 @@ const skyDots: SkyDots = {
 // and how much of it the halo mask takes (1 everywhere outside a crystal).
 const edgeCool = new Float64Array(FM_E.length);
 const edgeHalo = new Float64Array(FM_E.length);
-const dotCool = new Float64Array(FM_V.length);
-const dotHalo = new Float64Array(FM_V.length);
+const dotCool = new Float64Array(16);
+const dotHalo = new Float64Array(16);
 // The token flicker's halo shares for the white-hot cores: the fraction of
 // a core the mask takes, so the flicker-lit part stays out of the glow
 // (1 whenever no flicker plays; ./flicker).
 const edgeCoreHalo = new Float64Array(FM_E.length);
-const dotCoreHalo = new Float64Array(FM_V.length);
+const dotCoreHalo = new Float64Array(16);
 const crDepth = new Float64Array(16);
 
 export type Sim = {
@@ -887,7 +870,7 @@ export function drawFrame(
   } else if (reply) {
     poseRot = reply.rot;
     poseTx = reply.tx * size;
-    poseTy = reply.ty * size;
+    poseTy = reply.ty * size - reply.pitch * R * 0.2;
     poseSx = reply.sx;
     poseSy = reply.sy;
   }
@@ -931,29 +914,24 @@ export function drawFrame(
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
 
-  // Rotate xw and yz, project 4D -> 3D -> 2D. Confusion adds a stutter to the
-  // xw spin and a positional jitter; the roll fidget adds one full inversion.
+  // Each point rests on its ring, unseen until an emote takes it. A spin turns
+  // the ripple and the points together; a confused jitter deepens the ripple.
   const confSpin =
     state === "confused" ? Math.sin(et * Math.PI * 5) * 0.9 * Math.sin(et * Math.PI) * 0.2 : 0;
-  const spin = rollExtra + confSpin + (reply?.spin ?? 0);
-  const ca = Math.cos(sim.a + spin);
-  const sa2 = Math.sin(sim.a + spin);
-  // A reply's nod (and the tuck's look up) pitches the yz rotation.
-  const cb = Math.cos(sim.b + (reply?.pitch ?? 0));
-  const sb2 = Math.sin(sim.b + (reply?.pitch ?? 0));
+  const turn = (rollExtra + confSpin + (reply?.spin ?? 0)) * ORB.turns;
   const jit = cur.jitter * Math.sin(et * Math.PI) * 0.09;
-  const pts = FM_V.map(([x = 0, y = 0, z = 0, w = 0], i) => {
-    const x1 = x * ca - w * sa2;
-    const w1 = x * sa2 + w * ca;
-    const y1 = y * cb - z * sb2;
-    const z1 = y * sb2 + z * cb;
-    const k4 = 2.6 / (2.6 - w1 * 0.55);
-    const X = x1 * k4;
-    const Y = y1 * k4;
-    const Z = z1 * k4;
-    const k3 = 3.4 / (3.4 - Z * 0.5);
-    let px = c + X * k3 * R * 0.5;
-    let py = c + Y * k3 * R * 0.5;
+  // Listening settles the ripple to still circles; nothing turns or changes size.
+  const f = cur.flat * cur.flat * (3 - 2 * cur.flat);
+  const ripple: OrbRipple = {
+    phaseA: sim.a * 2.4 + tSec * 0.3,
+    phaseB: sim.b * 3 + tSec * 0.2,
+    depth: (ORB.ripple + ORB.heatRipple * heat) * (1 - f) + jit,
+    turn,
+  };
+  const pts = Array.from({ length: 16 }, (_, i) => {
+    const slot = FM_FLAT[i] as FlatSlot;
+    const ang = (slot.k / slot.n) * TAU - TAU / 4 + (slot.ri === 1 ? TAU / 12 : 0) + turn;
+    let [px, py] = orbPoint(slot.ri, ang, c, R, ripple);
     if (jit > 0.001) {
       px += noise1(tSec * 14 + i * 3.1) * jit * R;
       py += noise1(tSec * 13 + i * 5.7) * jit * R;
@@ -963,28 +941,8 @@ export function drawFrame(
       px += nx * wp.jitter * R;
       py += ny * wp.jitter * R;
     }
-    return [px, py, (k4 + k3) / 2, w1] as Pt;
+    return [px, py, FM_DEPTH, FM_RING_W[slot.ri] as number] as Pt;
   });
-
-  // Morph toward the flat listening form: hexagon vertices lerp to their ring
-  // slots; the retired inner square's four vertices sink to the center.
-  const f = cur.flat * cur.flat * (3 - 2 * cur.flat);
-  if (f > 0.001) {
-    const rf = size * 0.4 * breathe;
-    for (let i = 0; i < 16; i++) {
-      const slot = FM_FLAT[i] as FlatSlot;
-      const p = pts[i] as Pt;
-      if (slot.ri === 2) {
-        p[0] += (c - p[0]) * f;
-        p[1] += (c - p[1]) * f;
-        continue;
-      }
-      // The rings stand still in the app icon's pose: listening never spins.
-      const ang = (CALM_REST[slot.ri] as number) + (slot.k / slot.n) * Math.PI * 2 - Math.PI / 2;
-      p[0] += (c + Math.cos(ang) * (FM_RING_R[slot.ri] as number) * rf - p[0]) * f;
-      p[1] += (c + Math.sin(ang) * (FM_RING_R[slot.ri] as number) * rf - p[1]) * f;
-    }
-  }
 
   // Pretend black hole: the frame winds into the inclined, lensed accretion
   // disk one ring at a time (inner square first, hexagons wrapping after);
@@ -1041,9 +999,16 @@ export function drawFrame(
     }
   }
 
+  // The rings' outlines, posed like the points, and how much of the body is
+  // still liquid: what an emote or the crystal has not taken.
+  const rings = FM_RINGS.map((_, ri) =>
+    orbRing(ri, c, R, ripple).map(([x, y]) => posePoint(x, y)),
+  );
+  const loose = orbLoose(windProgress, stormProgress, [mtHush, squeeze, ck * 1.6]);
+
   // Neon pass: hot wires cast a real glow and get a white-hot core.
   const neon = heatWire;
-  // The tesseract's own wires fade out ahead of the crystal forming.
+  // The strands fade out ahead of the crystal forming.
   const wireFade = 1 - clamp01(ck * 1.6);
   // Resolve every primitive once; the glow mask and the crisp geometry both
   // replay these.
@@ -1061,18 +1026,7 @@ export function drawFrame(
       // under acrylic blur.
       alpha *= 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * Math.sin(now / 240 + i * 2.7));
     }
-    // In the flat form only hexagon ring edges remain; spokes and the whole
-    // retired square fade out with the morph.
-    if (!FM_RINGEDGE[i]) {
-      alpha *= 1 - f;
-      if (alpha * bhDim < 0.02) {
-        edgeSkip[i] = 1;
-        continue;
-      }
-    } else {
-      alpha += (Math.min(1, 0.85 * boost) - alpha) * f;
-    }
-    alpha *= wireFade;
+    alpha *= wireFade * loose;
     // The cinch dims the outer cell and lifts every wire at its end.
     if (P[3] > 0 && Q[3] > 0) alpha *= cinchB.outer;
     alpha *= (1 + 0.5 * cinchLift) * (1 + 0.5 * squeeze);
@@ -1083,7 +1037,7 @@ export function drawFrame(
     }
     edgeSkip[i] = 0;
     // Smooth inner/outer blend on w - no discrete pop as edges cross w=0.
-    const m = Math.max(Math.max(0, Math.min(1, 0.5 + (P[3] + Q[3]) * 0.35)), f * 0.9);
+    const m = Math.max(0, Math.min(1, 0.5 + (P[3] + Q[3]) * 0.35));
     // Inside a token flicker each wire wavers on its own phase toward the
     // hot end of the palette, its white-hot core lit even while the rig
     // runs cool (./flicker `filamentWaver`). With no flicker `fw` is 0 and
@@ -1098,18 +1052,6 @@ export function drawFrame(
       edgeCore[i] = 1;
       edgeCoreAlpha[i] = Math.max(edgeCoreAlpha[i] as number, Math.min(1, alpha) * 0.7 * squeeze);
     }
-    if (FM_RINGEDGE[i] && f > 0.01) {
-      // The slow breath lifts the rings' own wires.
-      const L = ringLight(sim.calm, (FM_FLAT[p] as FlatSlot).ri) * f;
-      if (L > 0.01) {
-        edgeMix[i] = Math.min(1, (edgeMix[i] as number) + L);
-        edgeAlpha[i] = Math.min(1, (edgeAlpha[i] as number) * (1 + 0.6 * L));
-        if (!lightBg) {
-          edgeCore[i] = 1;
-          edgeCoreAlpha[i] = Math.max(edgeCoreAlpha[i] as number, Math.min(1, 0.75 * L));
-        }
-      }
-    }
     edgeCool[i] = ck;
     // The flicker is filament, not floodlight: the halo mask's shares divide
     // the waver back out, so the blurred under-glow stays at the rig's own
@@ -1120,15 +1062,15 @@ export function drawFrame(
   for (let i = 0; i < pts.length; i++) {
     const P = pts[i] as Pt;
     const slot = FM_FLAT[i] as FlatSlot;
-    // The square's vertices vanish with the flat morph; every dot survives
-    // the black hole (they orbit inside the disc).
+    // The points show only as far as the body has come apart; every dot
+    // survives the black hole (they orbit inside the disc).
     // The crystal's sinking vertices fade with it; its apexes carry cool
     // cores and the halo.
     const apex = i === CR_LAYOUT.apexes[0] || i === CR_LAYOUT.apexes[1];
     const sink = !apex && slot.ri === 2;
-    const fade = (slot.ri === 2 ? 1 - f : 1) * (sink ? 1 - ck : 1);
+    const fade = loose * (sink ? 1 - ck : 1);
     const pulseK = 1 + cur.pulse * 0.6 * Math.max(0, Math.sin(now / 300 + i * 0.8));
-    const m = Math.max(Math.max(0, Math.min(1, 0.5 + P[3] * 0.6)), f);
+    const m = Math.max(0, Math.min(1, 0.5 + P[3] * 0.6));
     dotMix[i] = m;
     dotR[i] = (2.1 + 0.7 * m) * pulseK * (size / 280) * (skyDots.scale[i] as number);
     dotAlpha[i] =
@@ -1156,13 +1098,6 @@ export function drawFrame(
     if (white > 0.02) {
       dotCore[i] = 1;
       dotCoreAlpha[i] = Math.max(dotCoreAlpha[i] as number, white * fade * dim);
-    }
-    if (slot.ri < 2 && f > 0.01 && !lightBg) {
-      const L = ringLight(sim.calm, slot.ri) * f;
-      if (L > 0.01) {
-        dotCore[i] = 1;
-        dotCoreAlpha[i] = Math.max(dotCoreAlpha[i] as number, Math.min(1, 0.85 * L));
-      }
     }
     dotCool[i] = ck;
     dotHalo[i] = apex ? 1 - ck + ck * CR.apexGlow : 1 - ck;
@@ -1232,6 +1167,21 @@ export function drawFrame(
       }
     : null;
   if (cinchEnv) drawCinchUnder(cinchEnv, cinchFlight.arrival);
+  // The rings: what is still liquid, breathing with the calm light while
+  // listening, wavering with a token flicker, the outer one dimming in a cinch.
+  const calmBreath = (ringLight(sim.calm, 0) / CALM.breathMax) * f;
+  const liquid =
+    (1 - loose) * dim * boost * (1 - 0.58 * mtHush) * (1 + 0.5 * cinchLift);
+  const ringAlpha = FM_RINGS.map((_, ri) => {
+    const shimmer = 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * Math.sin(now / 240 + ri * 2.7));
+    const waver = 1 + 0.85 * (flick > 0 ? flick * filamentWaver(ri, now) : 0);
+    const outer = ri === 0 ? cinchB.outer : 1;
+    return (0.5 - ri * 0.1 + heat * 0.2 + calmBreath * 0.3) * liquid * shimmer * waver * outer;
+  });
+  const orbLight = {
+    fill: 0.14 + heat * 0.06,
+    width: 1.5 * (1 + cur.pulse * 0.3 * Math.max(0, Math.sin(now / 300))),
+  };
   // The halo takes the stronger of the ember and the crystal's cool light;
   // a flicker is a filament on the wires, so only a whisper of it spills
   // here (./flicker `glowSpill`).
@@ -1250,9 +1200,14 @@ export function drawFrame(
         tint: fmMix(fmMixRgb(hotRgb, [255, 236, 200], 0.3), coolCoreRgb, ck * 0.7),
         alpha: Math.min(1, 0.9 * halo),
       },
-      (mask) => paintPrimitives(mask, pts, null, 1 / FM_GLOW_SPLIT),
+      (mask) => {
+        const alpha = ringAlpha.map((a) => a / FM_GLOW_SPLIT);
+        drawOrb(mask, rings, { ...orbLight, color: null, alpha });
+        paintPrimitives(mask, pts, null, 1 / FM_GLOW_SPLIT);
+      },
     );
   }
+  drawOrb(ctx, rings, { ...orbLight, color: fmMix(briRgb, coolRgb, ck), alpha: ringAlpha });
   paintPrimitives(
     ctx,
     pts,
@@ -1264,8 +1219,8 @@ export function drawFrame(
     drawRingLight(
       ctx,
       sim.calm,
-      [FM_RINGS[0] as number[], FM_RINGS[1] as number[]],
-      pts,
+      [OUTLINE, OUTLINE.map((i) => i + ORB.samples)],
+      [...(rings[0] as number[][]), ...(rings[1] as number[][])],
       f,
       lightBg ? accRgb : coolRgb,
       lightBg ? accRgb : coolCoreRgb,
@@ -1330,7 +1285,7 @@ export function drawFrame(
     ctx.stroke();
   }
 
-  // ---- the eyes: two soft lights floating in the inner cell ----
+  // ---- the eyes: two soft lights floating inside the inner ring ----
   // They share the wire color family (ember while hot). During the pretend
   // black hole they become two hot spots caught in the disk, the far one
   // riding up its lensed arc (./blackhole).
