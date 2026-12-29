@@ -170,6 +170,56 @@ describe("a handed task set to start on its own again", () => {
   });
 });
 
+describe("the first mate asking a handed task to start when ready", () => {
+  // The first mate's update answered "start policy when-ready" and the next
+  // read showed on-request, since the sweep put it back: a change the app
+  // will not keep is refused, and nothing is written.
+  it("is refused in words, with nothing changed", async () => {
+    const h = firstmateSetup({ silent: true });
+    try {
+      await h.agent.converse("Carry on.");
+      const row = seedTask(h.tasks, {
+        id: "ruleoff",
+        title: "Turn off the nightly batch rule",
+        shape: { kind: "unclear", doer: "firstmate" },
+        startPolicy: "on-request",
+        status: "queued",
+      });
+      await h.supervisor.starts.startQueuedNow(row.key);
+      const answer = await toolsOf(h.specs).get("update_task")?.execute("requeue", {
+        task: row.key,
+        start_policy: "when-ready",
+        blocked_by: [],
+        priority: 1,
+      });
+      expect(answer?.content[0]?.text).toContain(
+        `Nothing changed: ${row.key} was handed to you, so its start already happened`,
+      );
+      expect(h.tasks.get(row.id)).toMatchObject({
+        startPolicy: "on-request",
+        priority: row.priority,
+      });
+    } finally {
+      h.agent.dispose();
+      await h.supervisor.disposeAll();
+      h.db.close();
+    }
+  });
+});
+
+describe("the ways past a parent with a handed part", () => {
+  // The same refusal: a parent's close must not offer the edit it refuses.
+  it("offers to drop the part, never to start it", async () => {
+    const { supervisor, tasks, row } = assigned();
+    seedTask(tasks, { id: "parent", title: "Retire the nightly batch", status: "queued" });
+    tasks.setParent(row.id, "parent", "firstmate");
+    await supervisor.starts.startQueuedNow(row.key);
+    expect(tasks.graph.closeRefusal("parent")?.ways.map((way) => way.label)).toEqual([
+      `Drop ${row.key}`,
+    ]);
+  });
+});
+
 describe("closing a task assigned to the first mate", () => {
   it("closes with why finished and records what the first mate changed", async () => {
     const world = settleWorld();

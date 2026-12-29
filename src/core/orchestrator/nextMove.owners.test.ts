@@ -199,6 +199,34 @@ describe("the next-move check reads each wait's owner for open and backlog work 
     expect(results).toEqual(expected);
   });
 
+  // A task handed to the first mate stays open on request, yet its start
+  // already happened (docs/task-graph.md, "A task assigned to the first
+  // mate"): no start is a move for it, so started work waiting on it must not
+  // bring a wake every repeat time.
+  it("sends no next-move wake about a handed task that started work waits on", async () => {
+    const h = harness();
+    seedTask(h.tasks, {
+      id: "outside",
+      title: "Open the held pull requests",
+      shape: { kind: "chore", doer: "firstmate" },
+      status: "queued",
+      startPolicy: "on-request",
+      createdAt: h.start,
+    });
+    seedTask(h.tasks, {
+      id: "waiter",
+      title: "Follow the pull requests up",
+      status: "running",
+      createdAt: h.start,
+    });
+    h.tasks.graph.link("outside", "waiter", "blocks", "firstmate");
+    h.tasks.starts.handToFirstmate("outside", "firstmate");
+    await settle();
+    for (let repeat = 0; repeat <= 3; repeat += 1)
+      await h.at(STALL_WAKE_MS + repeat * IDLE_IGNORED_MS);
+    expect(h.told("outside")).toEqual([]);
+  });
+
   // #357's choice kept: the first mate starts a stopped task citing a
   // cleared reason, so the wake names the close it may cite.
   it("names the closed wait in the wake of started work in the backlog, with or without a crew stop", async () => {

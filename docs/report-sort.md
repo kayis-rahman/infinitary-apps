@@ -903,7 +903,14 @@ Each owner is read in this order:
 4. A job running for it inside the job bound (`IdleLadder.jobInBound`), whose exit is news the first mate hears.
 5. Its crew stop's owner (`docs/task-board.md`, "A stop the crew declared"): the first mate, or someone outside.
    A stop naming the captain is not theirs until a card asks them (row 1), so until then it has no owner and the first mate is woken to put the question up.
-6. The first mate: a task assigned to it (`docs/task-graph.md`, "A task assigned to the first mate"; #1799), or open when-ready work that waits for its go (`TaskGraph.awaitsFirstmateGo`).
+6. The first mate:
+   a task assigned to it (`docs/task-graph.md`,
+   "A task assigned to the first mate";
+   #1799;
+   once handed to it,
+   the next-move check does not read it,
+   as it waits for no start),
+   or open when-ready work that waits for its go (`TaskGraph.awaitsFirstmateGo`).
 
 No owner means nothing will move it until the first mate gives it a move, so the first mate is asked first and the captain only after its silence.
 The waits on the first mate's go have wakes of their own (`carryWaitsOn` in `startWakes.ts`: `nothing-merged`, `tag-projects` and `plan-parts-wait`), and each comes again every `IDLE_IGNORED_MS` while the reader still names the first mate's go and nothing about the task waits on the first mate's lane (`firstmateRepeat`), never as a card; once a card asks the captain, or every plan it waits on was saved for later, it is told no more.

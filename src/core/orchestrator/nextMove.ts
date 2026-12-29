@@ -196,6 +196,8 @@ export class NextMove {
     if (record.kind !== "work" || TaskService.isDeliveryChild(record)) return undefined;
     if (this.host.bypassesSupervision(record.id)) return undefined;
     const open = record.status === "open";
+    // A task handed to the first mate waits on request with no start left to give.
+    if (open && !tasks.graph.awaitsStart(record)) return undefined;
     // Every owner but the first mate and someone outside moves the part
     // itself or is asked by its own card (`WaitOwners`). A wait the first
     // mate owns is read on, since nothing else will move it, and only ever

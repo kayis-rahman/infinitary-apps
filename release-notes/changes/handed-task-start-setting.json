@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "handed-task-start-setting",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate is no longer asked to start a task it already has",
+      "body": "A task handed to your first mate is no longer brought back to it every 30 minutes as work nobody has started. Setting such a task to start when ready is now refused with the reason, instead of reporting a change that was then undone.",
+      "noPicture": "No screen changes: this is what your first mate is told.",
+      "noDocsSite": "The docs site describes no start setting or reminder for a task handed to the first mate.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

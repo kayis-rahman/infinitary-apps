@@ -319,7 +319,16 @@ The hand-off opens no session and leaves the task open with no start time, so no
 A start the first mate did not make itself - the captain's Start or the sweep - wakes it with the task's key and goal (`firstmate-task-handed`, `src/core/orchestrator/startWakes.ts`); the first mate's own `start_now` answers it directly.
 The task view carries `firstmate`, `assigned` before the hand-off and `handed` after, so Tasks shows a handed task under Working, read as With your first mate, with Start and the Queued moves off, though it stays open with no session.
 A second start from any other path is refused (`HostOps.startRefusal`), answering that the task is with the first mate already; a start that reaches a task handed already, such as one dragged to Queued, puts it back on request, so the sweep never reads it as ready again.
-Once handed, nothing waits for its start (`TaskGraph.awaitsStart`): work linked to wait on it waits on the first mate, so it gets no wake or Heartbeat row about work nobody has started, and a crewmate whose checks wait on it is told it is with the first mate.
+The first mate's `update_task` `start_policy` when-ready on a handed task is refused whole,
+naming that reason,
+since the sweep would put it back on request;
+`blocked_by` alone still records what it waits on.
+Once handed,
+nothing waits for its start (`TaskGraph.awaitsStart`):
+work linked to wait on it waits on the first mate,
+so it gets no wake or Heartbeat row about work nobody has started,
+the next-move check does not read it,
+and a crewmate whose checks wait on it is told it is with the first mate.
 
 Every first mate context lists each live task assigned to it in `firstmate_tasks` (`docs/orchestrator-contract.md`,
 "What a context carries"),

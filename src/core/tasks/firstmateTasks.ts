@@ -13,6 +13,16 @@ export const FIRSTMATE_TASK_CLOSE_WORDS =
   "Do it with your own tools, then close it with settle_task done, why finished, with evidence of what you changed and what shows it, and a closing sentence naming it; drop it with update_task drop and a reason when other work covers it.";
 
 /**
+ * The refusal when the first mate sets a task handed to it to when-ready:
+ * the hand-off was its start, and the next sweep would put the policy back
+ * on request (`TaskStarts.handToFirstmate`).
+ */
+export function handedWhenReadyRefusal(key: string): string {
+  // i18n-exempt: a tool answer served to the first mate, never shown to a person
+  return `Nothing changed: ${key} was handed to you, so its start already happened and start_policy when-ready would be put back to on-request. To record what it waits on, pass blocked_by without start_policy. ${FIRSTMATE_TASK_CLOSE_WORDS}`;
+}
+
+/**
  * Whether a task assigned to the first mate is still its to do. Such a task
  * stays open until it closes, whether or not a start handed it over
  * (`TaskStarts.handToFirstmate`).

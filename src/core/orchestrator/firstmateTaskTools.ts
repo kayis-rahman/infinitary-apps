@@ -10,6 +10,7 @@ import { inSeatCommands, seatTool } from "../axi/appToolWords";
 import type { TaskToolsDelegate } from "../pi/taskTools";
 import { START_DIRECTION_REFUSED, START_DIRECTION_STARTED } from "../prompts/startDirection";
 import type { TaskRecord } from "../storage/taskRecords";
+import { handedWhenReadyRefusal, liveFirstmateTask } from "../tasks/firstmateTasks";
 import { tagWaitWords } from "../tasks/planChain";
 import { eventStartWait } from "../tasks/queueWait";
 import { addedWaitRefusal } from "../tasks/sideEffectMoment";
@@ -450,6 +451,14 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
               : {}),
             ...(input.parent !== undefined ? { parent: input.parent } : {}),
           };
+          if (
+            input.startPolicy === "when-ready" &&
+            liveFirstmateTask(record) &&
+            tasks.starts.handedToFirstmate(record.id)
+          )
+            throw new TaskGraphRefusal(
+              inSeatCommands(handedWhenReadyRefusal(record.key || record.id)),
+            );
           // INF-6091 finding 1: when-ready would let the ready sweep start
           // what the first mate's own open card still asks about.
           if (input.startPolicy === "when-ready" && record.status !== "active") {

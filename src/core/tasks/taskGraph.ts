@@ -1547,16 +1547,21 @@ export class TaskGraph {
     const them = open.length === 1 ? "it" : "them";
     const they = open.length === 1 ? "it can" : "they can";
     const ways: SettleWay[] = [];
-    for (const child of children) {
-      ways.push({
-        label: `Start ${child.key} first`,
-        tool: "update_task",
-        args: {
-          task: child.key,
-          start_policy: "when-ready",
-          blocked_by: this.waitingOn(child.id).map((blocker) => keyOrId(blocker)),
-        },
-      });
+    for (const [index, child] of children.entries()) {
+      // A child handed to the first mate waits for no start: that edit is refused.
+      const record = open[index];
+      const handed =
+        record && assignedToFirstmate(record) && this.tasks.starts.handedToFirstmate(record.id);
+      if (!handed)
+        ways.push({
+          label: `Start ${child.key} first`,
+          tool: "update_task",
+          args: {
+            task: child.key,
+            start_policy: "when-ready",
+            blocked_by: this.waitingOn(child.id).map((blocker) => keyOrId(blocker)),
+          },
+        });
       ways.push({
         label: `Drop ${child.key}`,
         tool: "update_task",
