@@ -1172,7 +1172,13 @@ It also holds `SensoryFeedback.phone`, the one soft tap played when the computer
 Join, Leave and Forget ask in alerts, which keep the cancel choice in view; on iOS 26 a confirmation dialog becomes a popover that hides it, and the Join request has no button to anchor to.
 
 `PhoneCharacter` draws the Mac's character natively with the numbers of the Mac's own character code (`src/renderer/src/character`), so the two move alike.
-At rest the liquid orb ripples slowly and the eyes blink every few seconds and wander; listening holds three still circles while their light breathes slowly (`CharacterCalm`, the desktop's `calm` numbers in the generated scene data; `docs/renderer.md`); working speeds up with the Mac's ember, shimmer and halo, with white-hot cores.
+At rest the liquid orb ripples slowly and the eyes blink every few seconds and wander;
+listening holds three still circles while their light breathes slowly (`CharacterCalm`,
+the desktop's `calm` numbers in the generated scene data;
+`docs/renderer.md`);
+working speeds up with the Mac's ember,
+shimmer and halo,
+with white-hot cores.
 It plays the desktop repertoire natively: greet, celebrate, ponder, confused and the five reply reactions, with the roll, yawn, orbit, constellation, Saturn, galaxy, Algol and black-hole fidgets.
 The first character a person sees after opening or joining greets once (`CharacterCues.greetOnNextSight`).
 A turn that starts mid-greeting lets the greeting play on as the ember eases in, then the character works, as on the Mac.
@@ -1185,7 +1191,14 @@ The wire and halo boosts come from the design skill's tokens through `scripts/ge
 The crew scene draws on its own render thread, never the main thread (INF-2566, the captain's approved direction B): `PhoneSceneRenderer` runs a display link on that thread's run loop, has the painters draw the first mate, the crew, the warp, the supernova's blast, a meteor fidget's sky and the selection and summary marks through `ScenePen`, and presents each frame on a Metal layer, so a busy main thread no longer drops the scene's frames.
 The painters draw through `ScenePen`, which a SwiftUI Canvas also uses through `withCGContext`, so the character elsewhere in the app draws with the same code; the scene's halo is a three-pass box blur standing in for SwiftUI's Gaussian blur.
 On the render thread the pen paints no pixels on the processor (INF-3851, the captain's "Our own graphics-chip pen"): it records each fill and stroke into a `PenBatch` of instance records, which `ScenePenGPU` draws on the graphics chip in the painters' order, straight into the layer's drawable.
-A record is an exact disc, ellipse or ring (a `Path(ellipseIn:)` read back from its quarter curves, which the shader follows rather than a true circle), a line piece that knows the points before and after it so a translucent line's joints are painted once, or a polygon of a flattened curve (a concave one, such as the rippled orb ring, is covered by the distance to its nearest edge); dashes are cut on the processor.
+A record is an exact disc,
+ellipse or ring (a `Path(ellipseIn:)` read back from its quarter curves,
+which the shader follows rather than a true circle),
+a line piece that knows the points before and after it so a translucent line's joints are painted once,
+or a polygon of a flattened curve (a concave one,
+such as the rippled orb ring,
+is covered by the distance to its nearest edge);
+dashes are cut on the processor.
 Coverage is a pixel's exact area under each edge and colours stay sRGB-encoded and premultiplied, as Core Graphics blends them, with plus lighter as additive blending.
 A blurred layer, the busy halo, is drawn into a texture of its own at the resolution the Core Graphics pen chooses, blurred with the same three box passes each way and laid over its rectangle.
 The shaders are Metal source (`ScenePenShaders`) compiled once per process on the render thread, so the build needs no Metal toolchain.
