@@ -985,10 +985,11 @@ describe("a panel's read of each computer's heavy-run line", () => {
 
   function panel() {
     const f = fixture();
+    const unsampled = { status: "unknown" as const, reason: "missing" as const };
     const feed = new ComputerResourceFeed({
       resources: {
-        read: () => ({ status: "unknown", reason: "missing" }),
-        refresh: async () => {},
+        read: () => unsampled,
+        refresh: async () => unsampled,
         sampledAt: () => undefined,
       },
       computers: () => [
