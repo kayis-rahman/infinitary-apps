@@ -11,7 +11,6 @@ import { forgeOf } from "@shared/forge";
 import * as m from "@shared/i18n/messages.generated";
 import { type SaidPart, saidLine, saidPart } from "@shared/i18n/said";
 import type { ProjectFileChange, ProjectSettingChange } from "@shared/projectFiles";
-import { cutText } from "@shared/textCut";
 import { COMMITS_UNDER_READ, type SinceRead } from "@shared/work";
 import type { OwnEarlierAt } from "@shared/workCopies";
 import { retireCopy } from "../computers/copies";
@@ -37,13 +36,13 @@ import {
   git,
   gitFailure,
   inheritWorktreeRemotes,
-  narrowFetches,
   nearestAncestor,
   REMOTE_TIMEOUT_MS,
   readFilesTree,
   releaseTaskRemote,
   taskRemoteName,
 } from "./git";
+import { installError } from "./installText";
 import { saveKeptCommit } from "./keptSave";
 import { batchCountBase, countChangeLines, type LineTotals } from "./lineCount";
 import { linkOutOf, NODE_MODULES_LEADS_OUT } from "./linkOut";
@@ -83,6 +82,7 @@ import {
   repositoryAt,
   syncTaskClone,
 } from "./taskClone";
+import { narrowTaskFetches } from "./taskFetches";
 import { taskCloneAt } from "./taskCloneFile";
 import { trackedIntegrationRefs } from "./trackedIntegrationRefs";
 import {
@@ -765,18 +765,6 @@ export class WorkspaceService {
     return nameTaskBranch({ taskId, repoDir: existsSync(repo) ? repo : undefined, ...stem });
   }
 
-  /** Narrows the task remotes of `repo` an earlier start left fetching every branch. */
-  private async narrowTaskFetches(repo: string): Promise<void> {
-    await narrowFetches(repo, async (branch) => {
-      const taskId = await git(repo, ["config", "--get", `branch.${branch}.infinitaryTask`]).catch(
-        () => "",
-      );
-      return [this.options.workingBranch?.(repo, taskId || undefined)].flatMap(
-        (name) => name?.trim() || [],
-      );
-    });
-  }
-
   /**
    * Creates the task's worktree on the branch the repository already marks
    * as the task's, else on `named` - the name its record holds, one made
@@ -822,10 +810,7 @@ export class WorkspaceService {
       [fromBranch, this.options.workingBranch?.(repo, taskId)],
       own ? cwd : undefined,
     );
-    const working = [fromBranch, this.options.workingBranch?.(repo, taskId)].flatMap(
-      (name) => name?.trim() || [],
-    );
-    await this.narrowTaskFetches(repo);
+    const working = await narrowTaskFetches(repo, taskId, fromBranch, this.options);
     await mkdir(this.paths.worktreesDir, { recursive: true });
     await git(repo, ["worktree", "prune"]);
     await syncTaskClone(cwd);
@@ -1802,16 +1787,4 @@ async function branchExists(repo: string, branch: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/** The last meaningful line of a failed install, for a timeline-sized reason. */
-function installError(caught: unknown): string {
-  const failure = caught as { stderr?: string; message?: string; killed?: boolean };
-  if (failure.killed) return "timed out";
-  const lines = `${failure.stderr ?? ""}\n${failure.message ?? ""}`
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
-  return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
 }

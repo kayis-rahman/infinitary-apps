@@ -1,4 +1,5 @@
 import { type Said, said } from "@shared/i18n/said";
+import { cutText } from "@shared/textCut";
 import { NODE_MODULES_LEADS_OUT } from "./linkOut";
 import type { DependencyInstall } from "./workspaceService";
 
@@ -18,4 +19,16 @@ export function installSaid(install: Exclude<DependencyInstall, { outcome: "skip
         return said("recordNoteCrewDependenciesLeadOut");
       return said("recordNoteCrewDependenciesFailed", { error: install.error });
   }
+}
+
+/** The last meaningful line of a failed install, for a timeline-sized reason. */
+export function installError(caught: unknown): string {
+  const failure = caught as { stderr?: string; message?: string; killed?: boolean };
+  if (failure.killed) return "timed out";
+  const lines = `${failure.stderr ?? ""}\n${failure.message ?? ""}`
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
+  return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
 }

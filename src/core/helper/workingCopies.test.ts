@@ -280,35 +280,50 @@ describe("the working copies a computer that runs work keeps", () => {
       await git(seed, ["push", "--quiet", "origin", `HEAD:${branch}`]);
     const fork = join(scratchDir("infinitary-copies-fork-"), "fork.git");
     await git(seed, ["init", "--quiet", "--bare", "--initial-branch=main", fork]);
-    const copies = new WorkingCopies(scratchDir("infinitary-copies-computer-"), {
-      pool: false,
-      runtimeFact: async (runtime) => ({ runtime, state: "ready" }),
-    });
-    const prepare = (project: { origin: string; pushOrigin?: string }, workingBranch?: string) =>
-      copies.prepare(
-        "t-one",
-        project,
-        undefined,
-        undefined,
-        undefined,
-        workingBranch,
-        undefined,
-        "podman",
-      );
-    const made = await prepare({ origin });
-    await git(made.dir, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+    // A fork shares its project's host, so both live at https addresses that git here reads from disk.
+    const at = "https://git.example.test/octo/site.git";
+    const forkAt = "https://git.example.test/crew/site.git";
+    const settings = join(scratchDir("infinitary-copies-settings-"), "gitconfig");
+    writeFileSync(
+      settings,
+      `[url "${origin}"]\n\tinsteadOf = ${at}\n[url "${fork}"]\n\tinsteadOf = ${forkAt}\n`,
+    );
+    const before = process.env.GIT_CONFIG_GLOBAL;
+    process.env.GIT_CONFIG_GLOBAL = settings;
+    try {
+      const copies = new WorkingCopies(scratchDir("infinitary-copies-computer-"), {
+        pool: false,
+        runtimeFact: async (runtime) => ({ runtime, state: "ready" }),
+      });
+      const prepare = (project: { origin: string; pushOrigin?: string }, workingBranch?: string) =>
+        copies.prepare(
+          "t-one",
+          project,
+          undefined,
+          undefined,
+          undefined,
+          workingBranch,
+          undefined,
+          "podman",
+        );
+      const made = await prepare({ origin: at });
+      await git(made.dir, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
 
-    await prepare({ origin, pushOrigin: fork }, "staging");
+      await prepare({ origin: at, pushOrigin: forkAt }, "staging");
 
-    const task = gitModule.taskRemoteName(made.branch);
-    await git(made.dir, ["fetch", "--quiet", "--all"]);
-    const tracked = await git(made.dir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
-    expect(tracked.split("\n").filter((ref) => !ref.endsWith("/HEAD"))).toEqual([
-      `refs/remotes/${task}/main`,
-      `refs/remotes/${task}/staging`,
-      "refs/remotes/origin/main",
-      "refs/remotes/origin/staging",
-    ]);
+      const task = gitModule.taskRemoteName(made.branch);
+      await git(made.dir, ["fetch", "--quiet", "--all"]);
+      const tracked = await git(made.dir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
+      expect(tracked.split("\n").filter((ref) => !ref.endsWith("/HEAD"))).toEqual([
+        `refs/remotes/${task}/main`,
+        `refs/remotes/${task}/staging`,
+        "refs/remotes/origin/main",
+        "refs/remotes/origin/staging",
+      ]);
+    } finally {
+      if (before === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+      else process.env.GIT_CONFIG_GLOBAL = before;
+    }
   });
 
   it("starts a new working copy from the working branch the prepare order names", async () => {

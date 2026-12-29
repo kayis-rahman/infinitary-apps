@@ -612,12 +612,22 @@ A tree the pool cannot give is **cloned where the disk clones** (APFS on a Mac; 
 
 A task's branch is named once, when its working copy is first made, and its record keeps that name until its builder declares the work rebuilt on another branch, which takes the task's record, mark and remote (`src/core/workspace/taskBranches.ts`; `docs/forge.md`, "A rebuild on a new branch").
 The `branch` the first mate writes when filing or starting the task is final: the app neither slugs it nor appends a code.
-A task whose work is published has a remote of its own, `infinitary-<branch>`, and a plain `git fetch` of it brings the default branch, the working branch and the task's own branch alone: fetching every branch downloaded a project's whole history again for each new task.
+A task whose work is published has a remote of its own,
+`infinitary-<branch>`,
+and a plain `git fetch` of it brings the default branch,
+the working branch and the task's own branch alone:
+fetching every branch downloaded a project's whole history again for each new task.
 Its fetch lines are patterns, so one naming a branch the project does not hold yet, as the task's own before its first push, leaves the fetch working; each also takes a branch ending in `/<name>`.
 A task fetches any other branch by name, and may download it again later.
-The next start of a task in the project narrows the remotes made before this, and on a computer that runs work its clone's `origin` and a task's own clone there; a fetch line the app did not write stays.
+The next start of a task in the project narrows the remotes made before this,
+and on a computer that runs work its clone's `origin` and a task's own clone there;
+a fetch line the app did not write stays.
 Releasing a task's remote removes every tracking ref of it (`src/core/workspace/git.ts`).
-Before each fetch the app makes, it removes the `tmp_` files in the project's `objects/pack` untouched for an hour, the partial packs a stopped fetch or repack leaves, which `git gc --auto` keeps for weeks (`removeLeftOverPacks`, `src/core/workspace/gitLeftOverLocks.ts`).
+Before each fetch the app makes,
+it removes the `tmp_` files in the project's `objects/pack` untouched for an hour,
+the partial packs a stopped fetch or repack leaves,
+which `git gc --auto` keeps for weeks (`removeLeftOverPacks`,
+`src/core/workspace/gitLeftOverLocks.ts`).
 The first mate reads the destination's instructions through the plan or a crewmate, applies the relevant standing directions and uses its runbook's words for gaps (`docs/runbooks.md`, "Built-ins").
 A task with no written name starts with `inf/` and a slug of its title: Latin letters, accents dropped, and digits, lowercased and joined by hyphens, at most 48 characters cut at a hyphen, and the task's key when the title has none.
 Only for an unnamed task the app adds a hyphen and a code from the task's id, its first four characters, and one more for as long as that name is taken: by a branch or a remote-tracking branch of the repository, or as the saved branch of another task of the same project, closed ones included.
