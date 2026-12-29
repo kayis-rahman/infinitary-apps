@@ -1439,6 +1439,7 @@ The home's own working copies and each computer's that runs work go by the same 
 - **The copy keeper** (`WorkspaceService`) is built on each computer by one function (`copyKeeper`, `src/core/workspace/copyKeeper.ts`) whose known hosts, pool of warm copies and fetch timeout are each required.
 - **The clone** of a project is one routine (`cloneProject`, `src/core/workspace/clone.ts`): it takes the default branch `origin` declares, every remote step bound by a timeout with no terminal prompt.
   The home's clone is git's own `git clone`, holding every branch and tag with its default branch checked out and tracking `origin`, bound by an hour; a computer that runs work's is bare and holds the default branch alone, bound by two minutes.
+  A plain fetch there stays narrow: its `origin` brings the default branch and the project's working branch, never every branch (docs/architecture.md, "A task's branch").
   A computer that runs work reads `origin`'s default branch before it makes its repository, and makes it in the object format that branch's commit id is written in, SHA-256 for 64 hex digits and SHA-1 otherwise, stated either way: git fetches only between repositories of one format, fixed when a repository is made, so neither a SHA-256 project nor a git that makes SHA-256 repositories by default fails the fetch.
   An `origin` with no branch at all answers empty: the home seeds its first commit, as for a new project, on the branch `origin` names and already tracking it, and a computer that runs work refuses in words, "The project's origin holds no commits yet."
 
@@ -1516,6 +1517,7 @@ The home's own working copies and each computer's that runs work go by the same 
   An origin's address crosses with any name or password in it taken out.
   If the approved address changes, a new turn binds the existing ordinary task's default fetch and push to the new address without moving its branch or edits.
   The separate task remote leaves the shared clone and other tasks' routes alone, so use the branch's default remote rather than the clone's original `origin`.
+  A plain fetch of it brings the default branch, the working branch and the task's own branch (docs/architecture.md, "A task's branch").
   A review of such a task reads the new address's default branch through that remote ("Independent reviews", "Code to read").
   An older computer must update before continuing placed project work because it cannot verify the working copy’s effective fetch and push destinations.
 - **Reading its branch here.**

@@ -12,7 +12,7 @@ import {
   ownGitDir,
   withoutSignIn,
 } from "./cloneSettings";
-import { git, inheritWorktreeRemotes, taskRemoteName } from "./git";
+import { git, inheritWorktreeRemotes, taskRemoteBranches, taskRemoteName } from "./git";
 import {
   bringOut,
   checkOutInside,
@@ -339,9 +339,11 @@ export async function bindCloneRemote(
   remote: { origin: string; pushOrigin?: string } | undefined,
   branch: string,
 ): Promise<void> {
-  if (!remote || !taskCloneAt(cwd)) return;
+  const clone = taskCloneAt(cwd);
+  if (!remote || !clone) return;
   await withCloneTurn(cwd, async (_, inside) => {
-    await inheritWorktreeRemotes(cwd, cwd, remote, branch);
+    const working = await taskRemoteBranches(clone.repoDir, branch);
+    await inheritWorktreeRemotes(cwd, cwd, remote, branch, working);
     const sections = [`remote.${taskRemoteName(branch)}`, `branch.${branch}`];
     if (inside) await configureInside(cwd, inside, sections);
   });

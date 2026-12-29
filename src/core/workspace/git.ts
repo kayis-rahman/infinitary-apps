@@ -10,6 +10,7 @@ import { operationRefs } from "../forge/gitEndpoint/appOperation";
 import { bundledGit, gitOperationKey, gitRouteParameters, hostEnv, hostPath } from "../hostEnv";
 import { processRoots } from "../placed/processRoots";
 import { atUtilityQos } from "../utilityQos";
+import { defaultBranchName } from "./changeReading";
 import { asCloneCommand, stageAll, withInnerStatus } from "./cloneCommands";
 import {
   cloneAround,
@@ -21,7 +22,7 @@ import {
 import { fetchFailureKind } from "./fetchFailure";
 import { cleanUp, GitCleanups } from "./gitCleanup";
 import { HOOKS_OFF, searchPathHooksOff } from "./gitHooksOff";
-import { removeLeftOverLocks } from "./gitLeftOverLocks";
+import { removeLeftOverLocks, removeLeftOverPacks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
 
@@ -141,6 +142,16 @@ export async function git(
       options,
     );
   if (commandOf(args) !== "fetch") return runGit(repoDir, args, options);
+  // Before the fetch: a full disk fails the fetch, and these are what filled it.
+  await gitFolderOf(repoDir, options)
+    .then((gitFolder) => removeLeftOverPacks(gitFolder))
+    .then((removed) => {
+      if (removed.length > 0)
+        console.warn(
+          `[workspace] fetching in ${repoDir}: removed ${removed.join(", ")}, left by a stopped git`,
+        );
+    })
+    .catch(() => {});
   const fetch = () => runGit(repoDir, args, { ...options, noCleanup: true });
   const said = await fetch().catch(async (caught: unknown) => {
     // An empty lock a stopped git left beside a ref fails every fetch that
@@ -294,6 +305,80 @@ export async function withWorktreeFiles<T>(
 export const taskRemoteName = (branch: string): string => `infinitary-${branch}`;
 
 /**
+ * The fetch line that brings `branch` to `remote`'s tracking refs. Git fails a
+ * whole fetch on a plain name the remote lacks, as a task's unpushed branch
+ * is, and takes a pattern that matches nothing. The star stands before the
+ * slash, so the pattern takes `branch` itself and branches ending in
+ * `/<branch>`, never ones that only start with it.
+ */
+const fetchLine = (remote: string, branch: string): string =>
+  `+refs/heads*/${branch}:refs/remotes/${remote}*/${branch}`;
+
+/** What git writes for a remote nobody narrowed: every branch. */
+const everyBranch = (remote: string): string => `+refs/heads/*:refs/remotes/${remote}/*`;
+
+/** The branches `fetchLine`s name among `lines`, or undefined for lines the app did not write. */
+function fetchedBranches(remote: string, lines: readonly string[]): string[] | undefined {
+  const branches = lines.map((line) => /^\+refs\/heads\*\/([^:]+):/.exec(line)?.[1] ?? "");
+  return branches.every((branch, at) => lines[at] === fetchLine(remote, branch))
+    ? branches
+    : undefined;
+}
+
+/** The branches the task remote of `branch` fetches in the repository at `repo`. */
+export async function taskRemoteBranches(repo: string, branch: string): Promise<string[]> {
+  const name = taskRemoteName(branch);
+  return fetchedBranches(name, await configValues(repo, [], `remote.${name}.fetch`)) ?? [];
+}
+
+/**
+ * Narrows the remotes a repository already has to the branches a task needs:
+ * each task remote still fetching every branch, and with `origin`, the origin
+ * of a clone the app made and owns. `working` names the branches work goes
+ * into beside the default one; a remote already narrowed gains those. A
+ * fetch line the app did not write is left as it is. A failure is logged and
+ * the start goes on, since a remote left wide only downloads more.
+ */
+export function narrowFetches(
+  repo: string,
+  working: (taskBranch: string | undefined) => Promise<readonly string[]> | readonly string[],
+  { origin = false }: { origin?: boolean } = {},
+): Promise<void> {
+  return withWorktreeFiles(repo, "narrow-fetches", async () => {
+    const remotes = (await git(repo, ["remote"])).split("\n").filter(Boolean);
+    const narrowed = remotes.filter(
+      (name) => name.startsWith(taskRemoteName("")) || (origin && name === "origin"),
+    );
+    if (narrowed.length === 0) return;
+    const base = await defaultBranchName(repo);
+    const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
+    for (const name of narrowed) {
+      const key = `remote.${name}.fetch`;
+      const lines = await configValues(repo, ["--file", file], key);
+      const whole = lines.length === 1 && lines[0] === everyBranch(name);
+      const held = whole ? [] : fetchedBranches(name, lines);
+      if (!held || lines.length === 0) continue;
+      const task = name === "origin" ? undefined : name.slice(taskRemoteName("").length);
+      const branches = new Set([base, ...held, ...(await working(task)), ...(task ? [task] : [])]);
+      if (!whole && branches.size === held.length) continue;
+      await editGitConfig(
+        file,
+        async (lock) => {
+          await unsetConfig(repo, ["config", "--file", lock, "--unset-all", key]);
+          await appendFile(
+            lock,
+            `\n[remote ${gitConfigValue(name)}]\n${[...branches].map((branch) => `\tfetch = ${gitConfigValue(fetchLine(name, branch))}\n`).join("")}`,
+          );
+        },
+        true,
+      );
+    }
+  }).catch((caught: unknown) =>
+    console.warn(`[workspace] narrowing fetches in ${repo}: ${gitFailure(caught)}`),
+  );
+}
+
+/**
  * Pin each live working copy to its own task remote. A copy given `remote` is
  * bound to it even when already bound; the rest keep the project's current
  * addresses and an existing binding.
@@ -325,6 +410,8 @@ export function inheritWorktreeRemotes(
   dir: string,
   remote?: { origin: string; pushOrigin?: string },
   assignedBranch?: string,
+  /** Branches work goes into, fetched beside the default one and the task's own. */
+  working: readonly string[] = [],
 ): Promise<void> {
   return withWorktreeFiles(repo, "bind-task-remote", async () => {
     const branch = assignedBranch ?? (await git(dir, ["branch", "--show-current"]));
@@ -337,6 +424,14 @@ export function inheritWorktreeRemotes(
     const pushes = remote
       ? [remote.pushOrigin ?? remote.origin]
       : effectiveConfigValues(await configValues(dir, [], "remote.origin.pushurl"));
+    const fetched = [
+      ...new Set([
+        await defaultBranchName(repo),
+        ...(await taskRemoteBranches(repo, branch)),
+        ...working,
+        branch,
+      ]),
+    ];
     const bind = (file: string, follow: boolean, said = (address: string) => address) =>
       editGitConfig(
         file,
@@ -353,7 +448,7 @@ export function inheritWorktreeRemotes(
             await unsetConfig(repo, ["config", "--file", lock, "--unset-all", key]);
           await appendFile(
             lock,
-            `\n[remote ${gitConfigValue(name)}]\n${origins.map((value) => `\turl = ${gitConfigValue(said(value))}\n`).join("")}${pushes.map((value) => `\tpushurl = ${gitConfigValue(said(value))}\n`).join("")}\tfetch = ${gitConfigValue(`+refs/heads/*:refs/remotes/${name}/*`)}\n\tpush = ${gitConfigValue(`refs/heads/${branch}:refs/heads/${branch}`)}\n[branch ${gitConfigValue(branch)}]\n\tremote = ${gitConfigValue(name)}\n\tpushRemote = ${gitConfigValue(name)}\n\tmerge = ${gitConfigValue(`refs/heads/${branch}`)}\n`,
+            `\n[remote ${gitConfigValue(name)}]\n${origins.map((value) => `\turl = ${gitConfigValue(said(value))}\n`).join("")}${pushes.map((value) => `\tpushurl = ${gitConfigValue(said(value))}\n`).join("")}${fetched.map((from) => `\tfetch = ${gitConfigValue(fetchLine(name, from))}\n`).join("")}\tpush = ${gitConfigValue(`refs/heads/${branch}:refs/heads/${branch}`)}\n[branch ${gitConfigValue(branch)}]\n\tremote = ${gitConfigValue(name)}\n\tpushRemote = ${gitConfigValue(name)}\n\tmerge = ${gitConfigValue(`refs/heads/${branch}`)}\n`,
           );
         },
         true,
@@ -378,6 +473,11 @@ export function releaseTaskRemote(repo: string, branch: string): Promise<void> {
     )
       await unsetConfig(repo, ["config", "--unset-all", `branch.${branch}.pushRemote`]);
     await git(repo, ["remote", "remove", name]);
+    // Git removes only the tracking refs its fetch lines cover: one fetched by
+    // name, or before the lines were narrowed, would keep its history for good.
+    const left = await git(repo, ["for-each-ref", "--format=%(refname)", `refs/remotes/${name}/`]);
+    for (const ref of left.split("\n").filter(Boolean))
+      await git(repo, ["update-ref", "--no-deref", "-d", ref]);
   });
 }
 

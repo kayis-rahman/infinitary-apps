@@ -37,6 +37,7 @@ import {
   git,
   gitFailure,
   inheritWorktreeRemotes,
+  narrowFetches,
   nearestAncestor,
   REMOTE_TIMEOUT_MS,
   readFilesTree,
@@ -764,6 +765,18 @@ export class WorkspaceService {
     return nameTaskBranch({ taskId, repoDir: existsSync(repo) ? repo : undefined, ...stem });
   }
 
+  /** Narrows the task remotes of `repo` an earlier start left fetching every branch. */
+  private async narrowTaskFetches(repo: string): Promise<void> {
+    await narrowFetches(repo, async (branch) => {
+      const taskId = await git(repo, ["config", "--get", `branch.${branch}.infinitaryTask`]).catch(
+        () => "",
+      );
+      return [this.options.workingBranch?.(repo, taskId || undefined)].flatMap(
+        (name) => name?.trim() || [],
+      );
+    });
+  }
+
   /**
    * Creates the task's worktree on the branch the repository already marks
    * as the task's, else on `named` - the name its record holds, one made
@@ -809,6 +822,10 @@ export class WorkspaceService {
       [fromBranch, this.options.workingBranch?.(repo, taskId)],
       own ? cwd : undefined,
     );
+    const working = [fromBranch, this.options.workingBranch?.(repo, taskId)].flatMap(
+      (name) => name?.trim() || [],
+    );
+    await this.narrowTaskFetches(repo);
     await mkdir(this.paths.worktreesDir, { recursive: true });
     await git(repo, ["worktree", "prune"]);
     await syncTaskClone(cwd);
@@ -837,7 +854,7 @@ export class WorkspaceService {
       // unread (INF-17839). It also refuses an edit that raced the clean check
       // in `worktreePlace`, and takes the branch along from a detached HEAD.
       if (place.moveTo || place.attach) await checkOutClone(cwd, branch, place.moveTo);
-      if (remote) await inheritWorktreeRemotes(repo, cwd, remote);
+      if (remote) await inheritWorktreeRemotes(repo, cwd, remote, branch, working);
       await bindCloneRemote(cwd, remote, branch);
       await syncTaskClone(cwd);
       // A quit between a warm copy's switch and the drop below leaves the pool's ref there.
@@ -857,7 +874,7 @@ export class WorkspaceService {
     const existingHead = existing ? await this.branchHead(repo, branch) : null;
     if (at && existing && existingHead !== at.headSha)
       throw new Error("The task's branch holds another commit; nothing was replaced.");
-    if (remote) await inheritWorktreeRemotes(repo, repo, remote, branch);
+    if (remote) await inheritWorktreeRemotes(repo, repo, remote, branch, working);
     try {
       const base: DispatchBase = at
         ? { sha: at.headSha, ref: at.headSha, fetch: "none" }
@@ -915,7 +932,7 @@ export class WorkspaceService {
       }
       if (switched) await dropHandoverMark(cwd);
       else if (!cloned) await git(repo, ["worktree", "add", ...add]);
-      if (remote) await inheritWorktreeRemotes(repo, cwd, remote);
+      if (remote) await inheritWorktreeRemotes(repo, cwd, remote, branch, working);
       await markTaskBranch(repo, branch, taskId);
       return {
         taskId,

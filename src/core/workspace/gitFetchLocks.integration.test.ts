@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -86,4 +86,28 @@ it("prunes a branch deleted on its host, past an empty lock a stopped git left b
     "refs/remotes/origin/main",
   ]);
   expect(existsSync(lock)).toBe(false);
+});
+
+// The captain's goal: "partial pack files untouched for an hour are deleted". A fetch stopped on
+// the way leaves one of up to the project's whole size, and a full disk then fails the next fetch,
+// so the app removes them before it fetches.
+it("removes a stopped git's partial packs untouched for an hour, though the fetch fails", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { project } = clonedProject();
+  const packs = join(project, ".git", "objects", "pack");
+  const file = (name: string, minutesOld: number) => {
+    const at = (Date.now() - minutesOld * 60_000) / 1000;
+    writeFileSync(join(packs, name), "partial", { mode: 0o444 });
+    utimesSync(join(packs, name), at, at);
+  };
+  file("tmp_pack_stopped", 61);
+  file("tmp_idx_stopped", 61);
+  file("tmp_pack_writing", 59);
+  file("pack-whole.pack", 3 * 24 * 60);
+
+  await expect(
+    git(project, ["fetch", "--quiet", "origin", "refs/heads/nowhere"]),
+  ).rejects.toThrow();
+
+  expect(readdirSync(packs).toSorted()).toEqual(["pack-whole.pack", "tmp_pack_writing"]);
 });

@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
-import { git } from "./git";
+import { git, narrowFetches } from "./git";
 import { initRepository } from "./objectFormat";
 
 /** Git never waits on a terminal nobody sees. */
@@ -79,6 +79,7 @@ export async function cloneProject(
     await git(dir, ["symbolic-ref", "HEAD", `refs/heads/${name}`]);
     await git(dir, ["update-ref", `refs/heads/${name}`, `refs/remotes/origin/${name}`]);
     await git(dir, ["symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/${name}`]);
+    await narrowFetches(dir, () => [], { origin: true });
     return { empty: false };
   } catch (caught) {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);

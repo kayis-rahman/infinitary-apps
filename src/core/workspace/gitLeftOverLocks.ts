@@ -1,5 +1,5 @@
 import type { Dirent } from "node:fs";
-import { lstat, readdir, unlink } from "node:fs/promises";
+import { chmod, lstat, readdir, unlink } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 /**
@@ -41,6 +41,37 @@ export async function removeLeftOverLocks(
   const removed: string[] = [];
   for (const lock of locks)
     if (await removeIfLeftOver(lock, now)) removed.push(relative(gitFolder, lock));
+  return removed;
+}
+
+/**
+ * Removes each partial pack file in the git folder `gitFolder` that a stopped
+ * git left, and returns their paths inside it.
+ *
+ * A fetch or repack writes its pack under a `tmp_` name in `objects/pack`
+ * and renames it once whole. One stopped on the way, as by a time limit on
+ * the command that ran it, leaves a file of up to the project's whole size
+ * that `git gc --auto` keeps for weeks. One untouched for
+ * `LEFT_OVER_AFTER_MS` is taken as left over.
+ */
+export async function removeLeftOverPacks(
+  gitFolder: string,
+  now: number = Date.now(),
+): Promise<string[]> {
+  const packs = join(gitFolder, "objects", "pack");
+  const removed: string[] = [];
+  for (const entry of await entries(packs)) {
+    if (!entry.isFile() || !entry.name.startsWith("tmp_")) continue;
+    const file = join(packs, entry.name);
+    const found = await lstat(file).catch(() => undefined);
+    if (!found?.isFile() || now - found.mtimeMs < LEFT_OVER_AFTER_MS) continue;
+    // Git makes these read-only, which Windows refuses to delete.
+    await chmod(file, 0o600).catch(() => {});
+    await unlink(file).then(
+      () => removed.push(relative(gitFolder, file)),
+      () => {},
+    );
+  }
   return removed;
 }
 

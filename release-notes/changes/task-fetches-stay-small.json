@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "task-fetches-stay-small",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Tasks no longer fill a computer's disk with repeat Git downloads",
+      "body": "A plain Git fetch in a task now downloads the branch work goes into and the task's own branch, not every branch of the project. Partial downloads that a stopped Git command left behind are deleted once they have been untouched for an hour.",
+      "noPicture": "No screen changes: this is what Git downloads and keeps on disk.",
+      "noDocsSite": "The docs site does not describe what a task's Git fetch downloads or the files Git leaves behind.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

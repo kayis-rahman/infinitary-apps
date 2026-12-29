@@ -384,8 +384,9 @@ const DAY_MS = 24 * HOUR_MS;
  * and folders older than `gc.pruneExpire`, as the `git prune` of `gc` does and
  * none of git's jobs named alone: a stopped fetch or repack leaves a pack of
  * up to the project's whole size (INF-14069 found 3.88 GiB in one). None
- * younger than a day goes, whatever the setting: unlike `gc` this runs after
- * every fetch, beside gits that may still be writing theirs.
+ * younger than a day goes here, whatever the setting: unlike `gc` this runs
+ * after every fetch, beside gits that may still be writing theirs. A pack's
+ * own `tmp_` file goes sooner (`removeLeftOverPacks`).
  */
 async function dropStoppedWrites(gitFolder: string, setting: Setting): Promise<void> {
   const objects = join(gitFolder, "objects");

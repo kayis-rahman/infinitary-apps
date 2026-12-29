@@ -4,6 +4,7 @@ import {
   git,
   inheritWorktreeRemotes,
   releaseTaskRemote,
+  taskRemoteBranches,
   taskRemoteName,
 } from "./git";
 import { markTaskBranch, TASK_BRANCH_PREFIX, taskOfBranch, unmarkTaskBranch } from "./taskBranches";
@@ -62,7 +63,8 @@ export async function adoptTaskBranch(input: {
   const [origin] = origins;
   if (origin) {
     const addresses = { origin, ...(pushes[0] ? { pushOrigin: pushes[0] } : {}) };
-    await inheritWorktreeRemotes(repoDir, cwd, addresses, to);
+    const working = (await taskRemoteBranches(repoDir, from)).filter((name) => name !== from);
+    await inheritWorktreeRemotes(repoDir, cwd, addresses, to, working);
     await releaseTaskRemote(repoDir, from);
     if (taskCloneAt(cwd)) {
       await bindCloneRemote(cwd, addresses, to);

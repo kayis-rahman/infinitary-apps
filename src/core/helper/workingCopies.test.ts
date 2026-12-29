@@ -249,6 +249,31 @@ describe("the working copies a computer that runs work keeps", () => {
     }
   });
 
+  // The captain's goal: a plain git fetch in a task brings only the main or working branch and the
+  // task's own, "existing stores included".
+  it("narrows the fetches of a clone it made before, at the next working copy there", async () => {
+    const { origin, seed } = await project();
+    for (const branch of ["staging", "other"])
+      await git(seed, ["push", "--quiet", "origin", `HEAD:${branch}`]);
+    const { copies } = computer();
+    const first = await copies.prepare("t-one", { origin });
+    // The clone as the app left it before: its origin and task remotes fetching every branch.
+    const task = gitModule.taskRemoteName(first.branch);
+    await git(first.dir, ["remote", "add", task, origin]);
+    await git(first.dir, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+
+    await copies.prepare("t-two", { origin }, undefined, undefined, undefined, "staging");
+
+    await git(first.dir, ["fetch", "--quiet", "--all"]);
+    const tracked = await git(first.dir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
+    expect(tracked.split("\n").filter((ref) => !ref.endsWith("/HEAD"))).toEqual([
+      `refs/remotes/${task}/main`,
+      `refs/remotes/${task}/staging`,
+      "refs/remotes/origin/main",
+      "refs/remotes/origin/staging",
+    ]);
+  });
+
   it("starts a new working copy from the working branch the prepare order names", async () => {
     const { origin, main, seed } = await project();
     await git(seed, ["checkout", "-b", "staging"]);

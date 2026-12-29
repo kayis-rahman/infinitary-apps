@@ -89,6 +89,18 @@ describe("the one clone of a project", () => {
     },
   );
 
+  // The captain's goal: a plain git fetch in a task brings only the main or working branch and the
+  // task's own. A task with no remote of its own fetches the clone's origin.
+  it("has a plain fetch of a computer's bare clone bring the default branch alone", async () => {
+    const { root, bare } = await origin();
+    const dir = join(root, "there.git");
+    await cloneProject(bare, dir, { bare: true, timeoutMs: TIMEOUT_MS });
+    await git(dir, ["fetch", "--quiet", "--no-tags", "origin"]);
+    expect(await git(dir, ["for-each-ref", "--format=%(refname)", "refs/remotes/origin"])).toBe(
+      "refs/remotes/origin/HEAD\nrefs/remotes/origin/main",
+    );
+  });
+
   // A first clone on Windows failed with EBUSY: the cleanup `git()` starts
   // behind a fetch unless told not to (gitCleanup.integration.test.ts) was
   // still working inside the clone's folder when the clone was renamed into

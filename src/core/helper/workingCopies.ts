@@ -51,6 +51,7 @@ import {
   checkoutOf,
   git,
   inheritWorktreeRemotes,
+  narrowFetches,
   renamedFrom,
   unpushedPast,
 } from "../workspace/git";
@@ -508,6 +509,9 @@ export class WorkingCopies {
               );
           }
           await this.forgetSavedNames(existing.repoDir);
+          await narrowFetches(existing.repoDir, () => (workingBranch ? [workingBranch] : []), {
+            origin: true,
+          });
           // A copy made before branches were noted here keeps the one it was made on.
           if (branch || !(await this.branchNote(task)))
             await this.noteBranch(task, {
@@ -529,6 +533,11 @@ export class WorkingCopies {
             ? { dir: await this.localProject(local, seed), cloned: false }
             : undefined;
       if (repo) await this.forgetSavedNames(repo.dir);
+      // This computer's own clone of the project; a source task's repository is one too.
+      if (repo && project)
+        await narrowFetches(repo.dir, () => (workingBranch ? [workingBranch] : []), {
+          origin: true,
+        });
       // Ordinary projectless work starts from the home's seeded workspace,
       // and a project the home keeps on itself from the commit it sent.
       // A review instead uses its builder's local repository and exact commit.
