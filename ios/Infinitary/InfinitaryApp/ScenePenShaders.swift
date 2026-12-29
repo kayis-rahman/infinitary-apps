@@ -164,6 +164,25 @@ fragment float4 penFragment(PenFragmentIn in [[stage_in]],
         // Across the line's body the edge runs along the line, even for a pixel centred on it; past an end, round the end.
         float2 across = (t >= lo && t <= hi) ? float2(-dir.y, dir.x) : unit(p - nearest);
         coverage = band(length(p - nearest), reach, across) * along;
+    } else if (i.geo0.w > 0) {
+        // A concave outline is not the product of its edges' half planes: take the distance to its nearest edge, signed
+        // by the winding number, which is the nonzero rule Core Graphics fills by.
+        int first = int(i.geo0.x), count = int(i.geo0.y), winding = 0;
+        float nearest = INFINITY;
+        float2 away = float2(1, 0);
+        for (int k = 0; k < count; k++) {
+            float2 from = points[first + k], to = points[first + (k + 1) % count];
+            float2 e = to - from;
+            float l2 = dot(e, e);
+            if (l2 <= 0) { continue; }
+            float2 q = p - (from + e * clamp(dot(p - from, e) / l2, 0.0, 1.0));
+            float d = length(q);
+            if (d < nearest) { nearest = d; away = d > 1e-4 ? q / d : unit(float2(-e.y, e.x)); }
+            float left = e.x * (p.y - from.y) - e.y * (p.x - from.x);
+            if (from.y <= p.y && to.y > p.y && left > 0) { winding++; }
+            if (from.y > p.y && to.y <= p.y && left < 0) { winding--; }
+        }
+        coverage = edge(winding != 0 ? nearest : -nearest, away);
     } else {
         int first = int(i.geo0.x), count = int(i.geo0.y);
         float orientation = i.geo0.z;

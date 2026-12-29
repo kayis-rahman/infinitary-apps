@@ -116,10 +116,26 @@ final class PenBatch {
                 area += point.x * next.y - next.x * point.y
             }
             guard area != 0 else { points.removeLast(outline.count); continue }
-            instance.geo0 = SIMD4(Float(first), Float(outline.count), area > 0 ? 1 : -1, 0)
+            let orientation: Float = area > 0 ? 1 : -1
+            instance.geo0 = SIMD4(Float(first), Float(outline.count), orientation, concave(from: first, orientation) ? 1 : 0)
             Self.box(&instance, from: low - 1, to: high + 1)
             append(instance, to: target, blend: blend)
         }
+    }
+
+    /// Whether the outline from `first` on turns against its own orientation anywhere, by more than flattening noise.
+    private func concave(from first: Int, _ orientation: Float) -> Bool {
+        let count = points.count - first
+        var last = SIMD2<Float>.zero
+        // Two turns round, so the corner that closes the outline is met too.
+        for index in 0..<(count * 2) {
+            let e = points[first + (index + 1) % count] - points[first + index % count]
+            guard e != .zero else { continue }
+            let turn = orientation * (last.x * e.y - last.y * e.x)
+            if turn < -0.001 * simd_length(last) * simd_length(e) { return true }
+            last = e
+        }
+        return false
     }
 
     func stroke(_ path: Path, with shading: ScenePen.Shading, style: StrokeStyle, opacity: Double, blend: Blend,

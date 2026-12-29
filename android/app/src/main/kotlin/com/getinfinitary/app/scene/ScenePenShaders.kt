@@ -199,6 +199,28 @@ internal object ScenePenShaders {
                 // Across the line's body the edge runs along the line; past an end, round the end.
                 vec2 across = (t >= lo && t <= hi) ? vec2(-dir.y, dir.x) : unitOf(p - nearest);
                 coverage = band(length(p - nearest), reach, across) * along;
+            } else if (vGeo0.w > 0.0) {
+                // A concave outline is not the product of its edges' half planes: take the distance to its nearest edge,
+                // signed by the winding number, which is the nonzero rule Android's canvas fills by.
+                int first = int(vGeo0.x), count = int(vGeo0.y), winding = 0;
+                float nearest = 1e30;
+                vec2 away = vec2(1.0, 0.0);
+                vec2 from = point(first);
+                for (int k = 0; k < count; k++) {
+                    vec2 to = point(first + (k + 1) % count);
+                    vec2 e = to - from;
+                    float l2 = dot(e, e);
+                    if (l2 > 0.0) {
+                        vec2 q = p - (from + e * clamp(dot(p - from, e) / l2, 0.0, 1.0));
+                        float d = length(q);
+                        if (d < nearest) { nearest = d; away = d > 1e-4 ? q / d : unitOf(vec2(-e.y, e.x)); }
+                        float left = e.x * (p.y - from.y) - e.y * (p.x - from.x);
+                        if (from.y <= p.y && to.y > p.y && left > 0.0) { winding++; }
+                        if (from.y > p.y && to.y <= p.y && left < 0.0) { winding--; }
+                    }
+                    from = to;
+                }
+                coverage = edge(winding != 0 ? nearest : -nearest, away);
             } else {
                 int first = int(vGeo0.x), count = int(vGeo0.y);
                 float orientation = vGeo0.z;

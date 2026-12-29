@@ -81,16 +81,6 @@ struct GlanceFirstMate: View {
         .accessibilityLabel(PhoneMessages.phoneCharacterFirstMate())
     }
 
-    /// Home's 0.27 of its side, drawn smaller so the outer ring stays clear of the crew dots.
+    /// The body's radius as Home draws it, a share of the side.
     static let radius = 0.27
-}
-
-    /// Home's settled pose (a 0.4 turn in x–w, 0.9 in y–z), seen in perspective from w and then from z.
-    static func project(_ p: [Double], center: CGPoint, radius: Double) -> CGPoint {
-        let a = 0.4, b = 0.9
-        let x1 = p[0] * cos(a) - p[3] * sin(a), w1 = p[0] * sin(a) + p[3] * cos(a)
-        let y1 = p[1] * cos(b) - p[2] * sin(b), z1 = p[1] * sin(b) + p[2] * cos(b)
-        let k4 = 2.6 / (2.6 - w1 * 0.55), k3 = 3.4 / (3.4 - z1 * k4 * 0.5)
-        return CGPoint(x: center.x + x1 * k4 * k3 * radius, y: center.y + y1 * k4 * k3 * radius)
-    }
 }

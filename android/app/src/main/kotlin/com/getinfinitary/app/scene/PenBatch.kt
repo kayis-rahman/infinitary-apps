@@ -10,7 +10,7 @@ import kotlin.math.sqrt
 /**
  * What `ScenePen` records instead of painting when it draws for the graphics chip, as the iPhone's `PenBatch`: each fill
  * and stroke becomes instance records - exact discs, ellipses and rings, line pieces that know their neighbours,
- * convex-or-not polygons covered by their edges - in the order the painters drew them, which `ScenePenGles` draws in
+ * polygons covered by their edges (a concave one by the distance to its nearest edge) - in the order the painters drew them, which `ScenePenGles` draws in
  * one pass per blend run. Dashes are cut on the processor; a blurred layer is a target of its own.
  *
  * An instance is [FLOATS] floats in the iPhone's `PenInstance` order: quad, quadV (v.xy, kind, flags), geo0, geo1, geo2,
@@ -132,11 +132,28 @@ class PenBatch {
                 area += px * flat.y(next) - flat.x(next) * py
             }
             if (area == 0f) { pointCount -= count; continue }
-            set(8, first.toFloat(), count.toFloat(), if (area > 0) 1f else -1f, 0f)
+            val orientation = if (area > 0) 1f else -1f
+            set(8, first.toFloat(), count.toFloat(), orientation, if (concave(first, orientation)) 1f else 0f)
             val reach = 1 + 3 * soften.toFloat()
             box(lowX - reach, lowY - reach, highX + reach, highY + reach)
             append(target, blend)
         }
+    }
+
+    /** Whether the outline from `first` on turns against its own orientation anywhere, by more than flattening noise. */
+    private fun concave(first: Int, orientation: Float): Boolean {
+        val count = pointCount - first
+        var lastX = 0f; var lastY = 0f
+        // Two turns round, so the corner that closes the outline is met too.
+        for (index in 0 until count * 2) {
+            val from = 2 * (first + index % count); val to = 2 * (first + (index + 1) % count)
+            val x = points[to] - points[from]; val y = points[to + 1] - points[from + 1]
+            if (x == 0f && y == 0f) continue
+            val turn = orientation * (lastX * y - lastY * x)
+            if (turn < -0.001f * hypot(lastX, lastY) * hypot(x, y)) return true
+            lastX = x; lastY = y
+        }
+        return false
     }
 
     fun stroke(path: PenPath, shading: Shading, style: StrokeStyle, opacity: Double, blend: PenBlend, m: Affine, target: Int, soften: Double = 0.0) {
