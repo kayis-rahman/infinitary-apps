@@ -815,7 +815,7 @@ The published startup entry also carries `startup: true` and a name in the homeâ
 Viewers use the marker to translate that name locally, leaving other disk names unchanged.
 The existing mount walk identifies the startup root (including the Macâ€™s data volume and Windows system drive) and recognizes disk names under `/Volumes` on a Mac and per-user media folders on Linux.
 It never adds a probe: an unwatched startup disk, any other Windows drive letter or an arbitrary mount folder supplies no entry.
-A panel is handed installed memory, that figure, Mac pressure, known disks and graphics use, not the raw memory counts (`docs/personal-panels.md`).
+A panel is handed installed memory, that figure, Mac pressure, known disks, graphics use and each computer's heavy-run line, not the raw memory counts (`docs/personal-panels.md`).
 A failed refresh retains its refusal in memory, so a cached reader sees the same unknown reason as the reader that requested it.
 An expired refusal or observation reads stale; no raw history is kept.
 

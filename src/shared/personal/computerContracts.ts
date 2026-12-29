@@ -44,11 +44,28 @@ export type PanelComputerResourceReading =
         | "timeout";
     };
 
+/** One run in a computer's heavy-run line: what it asked for, never what it uses. */
+export type PanelHeavyRun = {
+  taskId: string;
+  state: "waiting" | "running";
+  /** How many runs that line starts before this one; the runs are not listed in that order. */
+  ahead: number;
+  processors: number;
+  memoryBytes: number;
+  /** An open task's container holding room. A running one runs no command of its own. */
+  container?: true;
+};
+
 /** computers.resources: the home (null) and each paired work computer. */
 export type PanelComputerResources = {
   computers: {
     computerId: string | null;
     label: string;
     reading: PanelComputerResourceReading;
+    /**
+     * Its heavy-run line. Absent means the line was never heard from, never that it is empty.
+     * "unknown" keeps the runs last heard, which may have ended since.
+     */
+    heavyRuns?: { status: "fresh" | "unknown"; runs: PanelHeavyRun[] };
   }[];
 };

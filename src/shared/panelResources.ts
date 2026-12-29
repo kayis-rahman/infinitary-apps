@@ -1,7 +1,9 @@
 import * as m from "./i18n/messages.generated.ts";
+import type { ComputerLoadReading, LoadRun } from "./load.ts";
 import type {
   PanelComputerResourceReading,
   PanelComputerResources,
+  PanelHeavyRun,
 } from "./personal/computerContracts.ts";
 import type { ComputerResourceReading, ComputerResourcesView } from "./resources.ts";
 
@@ -9,8 +11,8 @@ export const RESOURCE_DEMAND_RENEW_MS = 5_000;
 
 /**
  * What a panel is given for `computers.resources`: installed memory, the one
- * figure, Mac pressure, known disks and graphics use. The raw counts stay on the published reading and
- * never reach a panel, so a panel cannot compute its own RAM used.
+ * figure, Mac pressure, known disks, graphics use and each heavy-run line. The raw counts stay on the
+ * published reading and never reach a panel, so a panel cannot compute its own RAM used.
  */
 export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {
   return {
@@ -18,7 +20,23 @@ export function panelComputerResources(view: ComputerResourcesView): PanelComput
       computerId: computer.computerId,
       label: computer.label,
       reading: panelReading(computer.reading),
+      ...(computer.load ? { heavyRuns: panelHeavyRuns(computer.load) } : {}),
     })),
+  };
+}
+
+function panelHeavyRuns({ status, runs }: ComputerLoadReading) {
+  return { status, runs: runs.map(panelHeavyRun) };
+}
+
+function panelHeavyRun({ taskId, state, ahead, demand, container }: LoadRun): PanelHeavyRun {
+  return {
+    taskId,
+    state,
+    ahead,
+    processors: demand.cpu,
+    memoryBytes: demand.memoryBytes,
+    ...(container ? { container } : {}),
   };
 }
 

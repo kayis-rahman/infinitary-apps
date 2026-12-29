@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { takesWork } from "@shared/contractFeatures";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { LOAD_ORDER, type LoadEndedRun, type LoadSnapshot } from "@shared/load";
+import { panelComputerResources } from "@shared/panelResources";
 import {
   RESOURCE_MAX_AGE_MS,
   RESOURCE_READ_TIMEOUT_MS,
@@ -19,6 +20,7 @@ import { keptLoadRunOf } from "../tasks/keptLoadRuns";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { ComputerLoads, placedPriorities } from "./computerLoads";
+import { ComputerResourceFeed } from "./computerResourceFeed";
 import { LoadLine, workLoadLine } from "./loadLine";
 import { RESTART_PLACES_FILE } from "./loadRestartPlaces";
 import { processesFromPs } from "./processResources";
@@ -962,5 +964,80 @@ describe("whether a line still needs the feed's rounds", () => {
     // An older first mate sends no switch: the line stays on.
     work.answer([{ overrides: [], moving: [] }]);
     expect(work.line.snapshot().scheduler).toBeUndefined();
+  });
+});
+
+// Upstream issue #1549: a personal panel reads each computer's heavy-run line, the runs
+// waiting or running with the processors and memory each asked for.
+describe("a panel's read of each computer's heavy-run line", () => {
+  const GIB = 1024 ** 3;
+  const run = snapshot.runs[0] as LoadSnapshot["runs"][number];
+  const waiting: LoadSnapshot["runs"][number] = {
+    id: "0d6c7f0e-52a4-4b8e-9d0b-6a1d3f5e7c21",
+    taskId: "second",
+    demand: { cpu: 8, memoryBytes: 12 * GIB },
+    state: "waiting",
+    ahead: 0,
+    reason: "capacity",
+    free: { cpu: 2, memoryBytes: 3 * GIB },
+    ageMs: 42_000,
+  };
+
+  function panel() {
+    const f = fixture();
+    const feed = new ComputerResourceFeed({
+      resources: {
+        read: () => ({ status: "unknown", reason: "missing" }),
+        refresh: async () => {},
+        sampledAt: () => undefined,
+      },
+      computers: () => [
+        { computerId: null, label: "Mac mini" },
+        { computerId: "mini", label: "Linux box" },
+      ],
+      onComputers: () => () => {},
+      onContact: () => () => {},
+      emit: () => {},
+      load: (computerId) => f.reader.read(computerId),
+    });
+    cleanups.push(() => feed.dispose());
+    return { ...f, lines: () => panelComputerResources(feed.snapshot()).computers };
+  }
+
+  const running = {
+    taskId: "first",
+    state: "running",
+    ahead: 0,
+    processors: 4,
+    memoryBytes: 4 * GIB,
+  };
+  const queued = {
+    taskId: "second",
+    state: "waiting",
+    ahead: 0,
+    processors: 8,
+    memoryBytes: 12 * GIB,
+  };
+
+  it("gives the home's line and a work computer's, with what each run asked for and no more", async () => {
+    const f = panel();
+    f.ask.mockResolvedValue({ runs: [{ ...run, container: true }, waiting] });
+    await f.reader.refresh("mini");
+
+    expect(f.lines().map(({ heavyRuns }) => heavyRuns)).toEqual([
+      { status: "fresh", runs: [running] },
+      { status: "fresh", runs: [{ ...running, container: true }, queued] },
+    ]);
+  });
+
+  it("leaves out a line never heard from and marks a lost computer's runs as not current", async () => {
+    const f = panel();
+    expect(f.lines()[1]).not.toHaveProperty("heavyRuns");
+
+    f.ask.mockResolvedValue({ runs: [waiting] });
+    await f.reader.refresh("mini");
+    f.contact("gone");
+
+    expect(f.lines()[1]?.heavyRuns).toEqual({ status: "unknown", runs: [queued] });
   });
 });

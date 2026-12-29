@@ -228,6 +228,10 @@ A missing list or disk means unknown (an older computer or an unavailable readin
 Show `memoryUsedBytes` divided by installed memory as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown: show RAM as unavailable, never as zero and never by adding the raw counts.
 `memoryPressure` is an optional Mac fact (`normal`, `warning` or `critical`); absent is not zero and not a capacity number.
+Each computer also carries `heavyRuns`, its heavy-run line: `status` and `runs`, each with `taskId`, `state` (`waiting` or `running`), `ahead` (how many runs the line starts first; sort waiting runs by it), and the `processors` and `memoryBytes` it asked for.
+`container: true` marks an open task's container holding room, which while running runs no command of its own.
+A missing `heavyRuns` is unknown, never an empty line; `status: "unknown"` keeps the runs last heard, so say they may be out of date.
+These are what each run asked for, never what it uses.
 These are computer readings, not task limits or guaranteed capacity.
 All screens and panels share one sampling source; do not add a server poller or write live refreshes to the store.
 Unsubscribe when the view goes away.

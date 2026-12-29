@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "panel-heavy-run-lines",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "See each computer’s heavy runs in your own panels",
+      "body": "You can ask for a panel that shows which heavy runs are waiting or running on each computer, with the processors and memory each asked for. If the app has lost touch with a computer, the panel can say that its runs may be out of date.",
+      "noPicture": "The app supplies readings to custom panels without changing a built-in view.",
+      "noDocsSite": "The new fields belong to the panel authoring contract, not a change to how people create panels.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

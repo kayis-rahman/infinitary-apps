@@ -139,6 +139,9 @@ including receiver-owned age or an explicit unavailable reason (`PanelComputerRe
 A panel declares it in `reads` and calls `reads.subscribe("computers.resources", listener)`; no server module or polling background task is needed.
 All subscribing screens and panels use the same core source and cache, not one sampler per panel.
 A fresh reading gives a panel installed memory, the one memory-used figure, pressure on a Mac and an optional `disks` list with names and free and total bytes.
+Each computer also carries `heavyRuns`, its heavy-run line (`docs/heavy-runs.md`): each run's task, whether it waits or runs, how many the line starts before it, the processors and memory it asked for, and whether it is an open container holding room.
+It names no command, program or process.
+Absent means the line was never heard from, never that it is empty; `status: "unknown"` keeps the runs last heard.
 Show the figure as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown, never zero and never a panel's own math.
 Its observation carries `graphics.busyFraction`, the share of the graphics chip in use, only from a Mac with an Apple chip; absent is unknown, never zero.
