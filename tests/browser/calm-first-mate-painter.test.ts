@@ -6,11 +6,12 @@ import {
   type Sim,
 } from "../../src/renderer/src/character/firstmatePainter";
 import type { MachineSnapshot } from "../../src/renderer/src/character/machine";
+import { ORB } from "../../src/renderer/src/character/orb";
 
 /**
  * The first mate's calm listening (INF-8768's approved plan: "nothing turns,
  * tilts or changes size while listening", "a single keystroke or spoken word
- * changes nothing", the rings resting as on the app icon; the captain then
+ * changes nothing", the ripple settled to still circles; the captain then
  * made it how the first mate always listens), drawn by the real painter on a
  * real canvas at a fixed frame clock and a fixed random source.
  */
@@ -111,7 +112,7 @@ test("a keystroke or a spoken word changes nothing the first mate draws while li
   expect(differs(quiet.pixels, drawListening(420, QUIET).pixels)).toBe(true);
 });
 
-test("the rings hold the app icon's pose through listening", () => {
+test("the ripple settles to three still circles through listening", () => {
   // Two seconds in and eight seconds in, whatever was typed between.
   const early = drawListening(120, TYPED);
   const late = drawListening(480, TYPED);
@@ -121,14 +122,16 @@ test("the rings hold the app icon's pose through listening", () => {
     const [ex = 0, ey = 0] = early.points[i] ?? [];
     expect(Math.abs(x - ex) + Math.abs(y - ey)).toBeLessThan(0.01);
   });
-  // The outer ring stands point up: one vertex straight above the middle,
-  // at the outer ring's radius (0.4 of the size).
-  const top = late.points.find(
-    ([x = 0, y = 0]) =>
-      Math.abs(x - SIZE / 2) < 0.01 && Math.abs(y - (SIZE / 2 - 0.4 * SIZE)) < 0.01,
-  );
-  expect(top).toBeDefined();
-  // The frame behind the flat rings holds its turn too: in six seconds it
+  // Three circles round the middle, each drawn whole, at the body's radius
+  // (0.27 of the size) times the ring's own.
+  for (const ring of ORB.radius) {
+    const radius = ring * 0.27 * SIZE;
+    const on = late.points.filter(
+      ([x = 0, y = 0]) => Math.abs(Math.hypot(x - SIZE / 2, y - SIZE / 2) - radius) < 0.01,
+    );
+    expect(on.length).toBeGreaterThanOrEqual(ORB.samples);
+  }
+  // The ripple behind the circles holds its turn too: in six seconds it
   // moves less than a ten-thousandth of a turn, where on the earlier listening
   // it turned 0.015 and 0.01 radians a second.
   expect(Math.abs(late.turn[0] - early.turn[0])).toBeLessThan(1e-4);

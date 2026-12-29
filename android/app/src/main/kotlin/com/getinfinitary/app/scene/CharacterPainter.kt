@@ -11,7 +11,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** The desktop's drawFrame for the phone's states and emotes: the tesseract, its halo, and the two soft-light eyes. */
+/** The desktop's drawFrame for the phone's states and emotes: the liquid orb, its halo, and the two soft-light eyes. */
 object CharacterPainter {
     /** A colour as the desktop mixes it: red, green and blue from 0 to 255. */
     data class RGB(val r: Double, val g: Double, val b: Double) {
@@ -25,11 +25,7 @@ object CharacterPainter {
 
     internal class Point(var x: Double, var y: Double, var depth: Double, var w: Double)
 
-    private val edges: List<Pair<Int, Int>> = (0 until 16).flatMap { i ->
-        (i + 1 until 16).filter { j -> Integer.bitCount(i xor j) == 1 }.map { i to it }
-    }
-
-    /** The listening form: two hexagons standing in the app icon's pose, and the inner square's vertices sinking to the centre. */
+    /** The 16 points an emote moves, by the ring each rests on, each list going round. */
     private val rings = listOf(listOf(0, 1, 5, 4, 12, 8), listOf(9, 11, 10, 14, 15, 13), listOf(2, 3, 7, 6))
 
     private class Slot(val ring: Int, val k: Int, val n: Int)
@@ -38,14 +34,16 @@ object CharacterPainter {
         val ring = rings.indexOfFirst { vertex in it }
         Slot(ring, rings[ring].indexOf(vertex), rings[ring].size)
     }
-    private val ringEdge: List<Boolean> = edges.map { (p, q) ->
-        val a = slots[p]; val b = slots[q]
-        a.ring == b.ring && a.ring < 2 && ((a.k + 1) % a.n == b.k || (b.k + 1) % b.n == a.k)
-    }
+
+    /** The strands between the points: each ring's own cycle. */
+    private val edges: List<Pair<Int, Int>> = rings.flatMap { ring -> ring.indices.map { ring[it] to ring[(it + 1) % ring.size] } }
+
+    /** How near each ring's points read, which the emotes colour by (positive is near). */
+    private val ringNear = listOf(1.0, 0.4, -1.0)
 
     internal class Primitives {
-        val edgeAlpha = DoubleArray(32); val edgeMix = DoubleArray(32)
-        val edgeCore = DoubleArray(32); val edgeSkip = BooleanArray(32) { true }
+        val edgeAlpha = DoubleArray(16); val edgeMix = DoubleArray(16)
+        val edgeCore = DoubleArray(16); val edgeSkip = BooleanArray(16) { true }
         val dotAlpha = DoubleArray(16); val dotMix = DoubleArray(16)
         val dotR = DoubleArray(16); val dotCore = DoubleArray(16)
     }
@@ -127,8 +125,8 @@ object CharacterPainter {
 
         // Every body transform feeds the same projected points for the combined glow and crisp pass.
         val reply = CharacterReply.frame(p.mode, et)
-        var rotation = reply.rot; var ty = reply.ty * s; var sx = reply.sx; var sy = reply.sy
-        val pitch = reply.pitch; val replyGlow = reply.glow
+        var rotation = reply.rot; var ty = reply.ty * s - reply.pitch * R * 0.2; var sx = reply.sx; var sy = reply.sy
+        val replyGlow = reply.glow
         var spin = reply.spin
         if (p.mode == Mode.GREET) {
             val bow = sin(min(1.0, et / 0.55) * PI) * 0.14
@@ -164,32 +162,21 @@ object CharacterPainter {
             Shading.Radial(PenGradient.colors(bright.color(glowA), bright.color(0.0)), Pt(c, c), 0.0, s / 2),
         )
 
-        // Rotate xw and yz, then project 4D to 3D to 2D.
+        // Each point rests on its ring, unseen until an emote takes it. A spin turns the ripple and the points
+        // together; listening settles the ripple to still circles.
         val points = cache.points; val sky = cache.sky; val prims = cache.prims
-        val ca = cos(p.a + spin); val sa = sin(p.a + spin); val cb = cos(p.b + pitch); val sb = sin(p.b + pitch)
-        for (i in 0 until 16) {
-            val x = if (i and 1 != 0) 1.0 else -1.0; val y = if (i and 2 != 0) 1.0 else -1.0
-            val z = if (i and 4 != 0) 1.0 else -1.0; val w = if (i and 8 != 0) 1.0 else -1.0
-            val x1 = x * ca - w * sa; val w1 = x * sa + w * ca; val y1 = y * cb - z * sb; val z1 = y * sb + z * cb
-            val k4 = 2.6 / (2.6 - w1 * 0.55); val k3 = 3.4 / (3.4 - z1 * k4 * 0.5)
-            val point = points[i]
-            point.x = c + x1 * k4 * k3 * R * 0.5; point.y = c + y1 * k4 * k3 * R * 0.5; point.depth = (k4 + k3) / 2; point.w = w1
-        }
         val f = cur.flat * cur.flat * (3 - 2 * cur.flat)
-        if (f > 0.001) {
-            val rf = s * 0.4 * breathe
-            for (i in 0 until 16) {
-                val slot = slots[i]; val point = points[i]
-                if (slot.ring == 2) {
-                    point.x += (c - point.x) * f; point.y += (c - point.y) * f
-                    continue
-                }
-                // The rings stand still in the app icon's pose: listening never spins.
-                val angle = CharacterCalm.rest[slot.ring] + slot.k.toDouble() / slot.n * 2 * PI - PI / 2
-                val radius = (if (slot.ring == 0) 1.0 else 0.62) * rf
-                point.x += (c + cos(angle) * radius - point.x) * f
-                point.y += (c + sin(angle) * radius - point.y) * f
-            }
+        val turn = spin * CharacterOrb.TURNS
+        val ripple = CharacterOrb.Ripple(
+            p.a * 2.4 + now / 1000 * 0.3, p.b * 3 + now / 1000 * 0.2,
+            (CharacterOrb.RIPPLE + CharacterOrb.HEAT_RIPPLE * heat) * (1 - f) + cur.jitter * sin(et * PI) * 0.09, turn,
+        )
+        for (i in 0 until 16) {
+            val slot = slots[i]
+            val angle = slot.k.toDouble() / slot.n * 2 * PI - PI / 2 + (if (slot.ring == 1) PI / 6 else 0.0) + turn
+            val (x, y) = CharacterOrb.point(slot.ring, angle, c, R, ripple)
+            val point = points[i]
+            point.x = x; point.y = y; point.depth = 1.1; point.w = ringNear[slot.ring]
         }
         for (i in 0 until 16) {
             val point = points[i]
@@ -239,6 +226,11 @@ object CharacterPainter {
             placed.w?.let { w -> point.w += (w - point.w) * placed.progress }
         }
 
+        // The rings' outlines, posed like the points, and how much of the body is still liquid: what an emote has not
+        // taken. The rings give up exactly this much light and the points and strands take it.
+        val outlines = List(3) { ring -> CharacterOrb.ring(ring, c, R, ripple).map { (x, y) -> posed(x, y) } }
+        val loose = min(1.0, maxOf(sky.maxOf { it.progress }, stormProgress.max(), meteorHush, squeeze))
+
         // Resolve every edge and dot once; the halo and the crisp pass both replay them.
         val neon = heat
         for ((i, edge) in edges.withIndex()) {
@@ -248,15 +240,14 @@ object CharacterPainter {
             val depth = (P.depth + Q.depth) / 2 - 0.9
             var alpha = max(0.3, min(0.9, 0.35 + depth * 0.5)) * boost
             if (cur.shimmer > 0) alpha *= 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * sin(now / 240 + i * 2.7))
-            if (!ringEdge[i]) alpha *= 1 - f else alpha += (min(1.0, 0.85 * boost) - alpha) * f
             alpha *= 1 - min(sky[p0].progress, sky[q0].progress) * 0.97
             // A storm's wire fades by the farther of its two ends, so it knits again only once both are home.
             if (meteorVariant != null) alpha *= meteorWire * (1 - max(stormProgress[p0], stormProgress[q0]) * 0.97)
             // The cinch dims the outer cell and lifts every wire at its end.
             if (P.w > 0 && Q.w > 0) alpha *= cinchBody.outer
-            alpha *= (1 + 0.5 * cinchLift) * (1 + 0.5 * squeeze)
+            alpha *= (1 + 0.5 * cinchLift) * (1 + 0.5 * squeeze) * loose
             if (alpha < 0.02) continue
-            val m = maxOf(clamp01(0.5 + (P.w + Q.w) * 0.35), f * 0.9, squeeze)
+            val m = maxOf(clamp01(0.5 + (P.w + Q.w) * 0.35), squeeze)
             prims.edgeSkip[i] = false
             prims.edgeMix[i] = max(m, 0.6 * meteorLit)
             prims.edgeAlpha[i] = min(1.0, alpha * (0.85 + 0.15 * m) * (1 + 0.9 * p.flicker * CharacterFlicker.wire(i, now)))
@@ -269,9 +260,9 @@ object CharacterPainter {
         }
         for (i in 0 until 16) {
             val P = points[i]
-            val fade = (if (slots[i].ring == 2) 1 - f else 1.0) * sky[i].fade
+            val fade = loose * sky[i].fade
             val pulseK = 1 + cur.pulse * 0.6 * max(0.0, sin(now / 300 + i * 0.8))
-            val m = max(clamp01(0.5 + P.w * 0.6), f)
+            val m = clamp01(0.5 + P.w * 0.6)
             prims.dotMix[i] = m
             prims.dotR[i] = (2.1 + 0.7 * m) * pulseK * (s / 280) * sky[i].scale
             prims.dotAlpha[i] = min(1.0, max(0.65, min(1.0, 0.6 + (P.depth - 0.9) * 0.5)) * boost) * fade * (1 + 0.4 * cinchLift)
@@ -281,12 +272,38 @@ object CharacterPainter {
         p.cinch?.let { frame ->
             CharacterCinch.drawUnder(frame, cinchK, p.cinchGate, cinchFlight.second, p.still, c, r0, s, dimUse, bright, boost, pen)
         }
+        // The rings: breathing with the calm light while listening, wavering with a token flicker, the outer one
+        // dimming in a cinch.
+        val calmBreath = (p.calm?.let { it.light(0) / CharacterCalm.breathMax } ?: 0.0) * f
+        val liquid = (1 - loose) * boost * (1 - 0.58 * meteorHush) * (1 + 0.5 * cinchLift)
+        val ringPaths = outlines.map { outline ->
+            val path = PenPath()
+            for ((k, point) in outline.withIndex()) if (k == 0) path.moveTo(point) else path.lineTo(point)
+            path.close()
+            path
+        }
+        val ringAlpha = List(3) { ring ->
+            val shimmer = 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * sin(now / 240 + ring * 2.7))
+            val waver = 1 + 0.85 * (if (p.flicker > 0) p.flicker * CharacterFlicker.wire(ring, now) else 0.0)
+            val outer = if (ring == 0) cinchBody.outer else 1.0
+            min(1.0, (0.5 - ring * 0.1 + heat * 0.2 + calmBreath * 0.3) * liquid * shimmer * waver * outer)
+        }
+        val ringFill = 0.14 + heat * 0.06
+        val ringStroke = StrokeStyle(lineWidth = 1.5 * (1 + cur.pulse * 0.3 * max(0.0, sin(now / 300))), lineJoin = LineJoin.ROUND)
+        fun drawRings(target: ScenePen, color: RGB) {
+            for ((ring, path) in ringPaths.withIndex()) {
+                if (ringAlpha[ring] <= 0.01) continue
+                target.fill(path, Shading.Color(color.color(ringAlpha[ring] * ringFill)))
+                target.stroke(path, Shading.Color(color.color(ringAlpha[ring])), ringStroke)
+            }
+        }
         // The halo: every hot primitive in one tint, accumulated, blurred once and laid under the wires.
         val halo = min(1.6, neon * haloBoost)
         if (halo > 0.02) {
             val tint = hot.mix(RGB(255.0, 236.0, 200.0), 0.3)
             pen.blurredLayer(Rect(0.0, 0.0, s, s), 7 * halo * (s / 280), min(1.0, 0.9 * halo)) { mask ->
                 mask.blend = PenBlend.ADDITIVE
+                drawRings(mask, tint)
                 paint(prims, points, mask) { _, _ -> tint }
             }
         }
@@ -294,6 +311,7 @@ object CharacterPainter {
         if (warp != null && p.variant == Fidget.SPHERE) CharacterWarp.drawSphere(et, c, R, now / 1000, bright, bg, boost, pen)
         CharacterSky.draw(p, false, pen, c, R, bright.color(1.0), bg.color(1.0))
         val edgeCore = bright.mix(RGB(255.0, 244.0, 224.0), 0.75); val dotCore = bright.mix(RGB(255.0, 248.0, 235.0), 0.8)
+        drawRings(pen, bright)
         paint(prims, points, pen) { kind, mix ->
             when (kind) {
                 Kind.EDGE -> dimUse.mix(bright, mix)
@@ -309,17 +327,11 @@ object CharacterPainter {
             // core would vanish, so the rings take the accent there.
             val lightBg = (bg.r + bg.g + bg.b) / 3 > 128
             val wide = if (lightBg) acc else bright; val core = if (lightBg) acc else bright.mix(RGB(255.0, 248.0, 235.0), 0.8)
-            for ((index, ring) in rings.take(2).withIndex()) {
+            for (index in 0 until 2) {
                 val light = min(1.0, calm.light(index)) * f
                 if (light < 0.02) continue
-                val path = PenPath()
-                for ((k, v) in ring.withIndex()) {
-                    val point = Pt(points[v].x, points[v].y)
-                    if (k == 0) path.moveTo(point) else path.lineTo(point)
-                }
-                path.close()
                 for ((width, color, alpha) in listOf(Triple(7.0, wide, 0.2 * light), Triple(3.2, wide, 0.34 * light), Triple(1.5, core, min(1.0, 0.95 * light)))) {
-                    pen.stroke(path, Shading.Color(color.color(alpha)), StrokeStyle(lineWidth = width * s / 280, lineJoin = LineJoin.ROUND))
+                    pen.stroke(ringPaths[index], Shading.Color(color.color(alpha)), StrokeStyle(lineWidth = width * s / 280, lineJoin = LineJoin.ROUND))
                 }
             }
         }
@@ -334,7 +346,7 @@ object CharacterPainter {
             )
         }
 
-        // The eyes: two soft lights in the inner cell, with white-hot cores, on the wires' colour family.
+        // The eyes: two soft lights inside the inner ring, with white-hot cores, on the wires' colour family.
         val eyeBase = acc.mix(hot, heat); val eyeCol = eyeBase.mix(RGB(255.0, 246.0, 230.0), 0.45)
         val gxo = p.eyeX * R * 0.1; val gyo = p.eyeY * R * 0.08
         // The supernova draws the eyes in through the collapse and opens them wide after.

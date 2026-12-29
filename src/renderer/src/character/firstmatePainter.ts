@@ -1001,9 +1001,7 @@ export function drawFrame(
 
   // The rings' outlines, posed like the points, and how much of the body is
   // still liquid: what an emote or the crystal has not taken.
-  const rings = FM_RINGS.map((_, ri) =>
-    orbRing(ri, c, R, ripple).map(([x, y]) => posePoint(x, y)),
-  );
+  const rings = FM_RINGS.map((_, ri) => orbRing(ri, c, R, ripple).map(([x, y]) => posePoint(x, y)));
   const loose = orbLoose(windProgress, stormProgress, [mtHush, squeeze, ck * 1.6]);
 
   // Neon pass: hot wires cast a real glow and get a white-hot core.
@@ -1170,8 +1168,7 @@ export function drawFrame(
   // The rings: what is still liquid, breathing with the calm light while
   // listening, wavering with a token flicker, the outer one dimming in a cinch.
   const calmBreath = (ringLight(sim.calm, 0) / CALM.breathMax) * f;
-  const liquid =
-    (1 - loose) * dim * boost * (1 - 0.58 * mtHush) * (1 + 0.5 * cinchLift);
+  const liquid = (1 - loose) * dim * boost * (1 - 0.58 * mtHush) * (1 + 0.5 * cinchLift);
   const ringAlpha = FM_RINGS.map((_, ri) => {
     const shimmer = 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * Math.sin(now / 240 + ri * 2.7));
     const waver = 1 + 0.85 * (flick > 0 ? flick * filamentWaver(ri, now) : 0);

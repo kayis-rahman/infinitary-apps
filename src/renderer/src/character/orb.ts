@@ -2,58 +2,10 @@
 // (docs/renderer.md, "The character"). The ripple settles to still circles
 // while listening. The painter's 16 points rest on the rings, unseen, and show
 // only while an emote takes the body apart (`orbLoose`).
-//
-// The phones draw the same rules from the same numbers
-// (ios/Infinitary/InfinitaryApp/CharacterOrb.swift,
-// android/app/src/main/kotlin/com/getinfinitary/app/scene/CharacterOrb.kt).
 
-import { TAU } from "./face";
+import { ORB, type OrbRipple, orbPoint, orbRadius, orbRing } from "../../../shared/orb";
 
-export const ORB = {
-  /** Each ring's radius, in units of the body's R. */
-  radius: [1.28, 1.11, 0.94],
-  /** The ripple's depth at rest, as a share of the radius... */
-  ripple: 0.06,
-  /** ...and what a running turn adds to it. */
-  heatRipple: 0.09,
-  /** Segments in each ring's outline. */
-  samples: 80,
-  /**
-   * How many times the ripple turns for each turn the body is given: a quarter
-   * turn (the salute) must land the ripple back where it started.
-   */
-  turns: 4,
-} as const;
-
-/** The ripple as a frame has it: its two running phases, its depth and how far it is turned. */
-export type OrbRipple = { phaseA: number; phaseB: number; depth: number; turn: number };
-
-/** Ring `ri`'s radius at angle `t`, in units of R. */
-export function orbRadius(ri: number, t: number, w: OrbRipple): number {
-  const u = t - w.turn;
-  const wave =
-    Math.sin(3 * u + w.phaseA + ri * 2) * 0.6 + Math.sin(5 * u - w.phaseB + ri) * 0.4;
-  return (ORB.radius[ri] as number) * (1 + w.depth * wave);
-}
-
-/** The point of ring `ri` at angle `t`, around the centre `c`. */
-export function orbPoint(
-  ri: number,
-  t: number,
-  c: number,
-  R: number,
-  w: OrbRipple,
-): [number, number] {
-  const r = R * orbRadius(ri, t, w);
-  return [c + Math.cos(t) * r, c + Math.sin(t) * r];
-}
-
-/** Ring `ri`'s closed outline. */
-export function orbRing(ri: number, c: number, R: number, w: OrbRipple): [number, number][] {
-  return Array.from({ length: ORB.samples }, (_, i) =>
-    orbPoint(ri, (i / ORB.samples) * TAU, c, R, w),
-  );
-}
+export { ORB, type OrbRipple, orbPoint, orbRadius, orbRing };
 
 /**
  * How far the body has come apart into its points, 0..1: as far as the point

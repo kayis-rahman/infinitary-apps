@@ -2,6 +2,7 @@ import { inLanguage } from "./i18n/current";
 import { SOURCE_LANGUAGE } from "./i18n/languages";
 import * as m from "./i18n/messages.generated";
 import { wordedCardText } from "./i18n/said";
+import { ORB, ORB_STILL, orbRing } from "./orb";
 
 /**
  * The legacy welcome note kept for existing profiles that already saved it
@@ -94,47 +95,17 @@ const wire = (near: number) =>
 
 /**
  * The Firstmate as a still, drawn the way the real character draws itself
- * (src/renderer/src/character/firstmatePainter.ts, `drawFrame`): the tesseract
- * turned in its two planes and projected the same way, each wire and dot
- * shaded from the far cell to the near one, a faint glow behind it, and its
- * two soft-light eyes - a little larger and closer than the real ones, each
- * with a highlight.
+ * (src/renderer/src/character/firstmatePainter.ts, `drawFrame`): its three
+ * rings, a faint glow behind them, and its two soft-light eyes - a little
+ * larger and closer than the real ones, each with a highlight.
  */
 function firstmateStill(cx: number, cy: number, r: number): string {
-  const xw = 0.2;
-  const yz = 0.3;
-  const points = Array.from({ length: 16 }, (_, i) => {
-    const [x, y, z, w] = [1, 2, 4, 8].map((bit) => (i & bit ? 1 : -1)) as [
-      number,
-      number,
-      number,
-      number,
-    ];
-    const x1 = x * Math.cos(xw) - w * Math.sin(xw);
-    const w1 = x * Math.sin(xw) + w * Math.cos(xw);
-    const y1 = y * Math.cos(yz) - z * Math.sin(yz);
-    const z1 = y * Math.sin(yz) + z * Math.cos(yz);
-    const k4 = 2.6 / (2.6 - w1 * 0.55);
-    const k3 = 3.4 / (3.4 - z1 * k4 * 0.5);
-    return { x: cx + x1 * k4 * k3 * r * 0.5, y: cy + y1 * k4 * k3 * r * 0.5, w: w1 };
-  });
-  const clamp = (value: number) => Math.max(0, Math.min(1, value));
-  const wires: string[] = [];
-  for (let i = 0; i < 16; i++) {
-    for (const bit of [1, 2, 4, 8]) {
-      const j = i | bit;
-      if (j === i) continue;
-      const p = points[i] as (typeof points)[number];
-      const q = points[j] as (typeof points)[number];
-      const near = clamp(0.5 + (p.w + q.w) * 0.35);
-      wires.push(
-        `<line x1="${round(p.x)}" y1="${round(p.y)}" x2="${round(q.x)}" y2="${round(q.y)}" style="stroke:${wire(near)};stroke-width:1.2;stroke-linecap:round;opacity:${round(0.7 + 0.25 * near)}"/>`,
-      );
-    }
-  }
-  const dots = points.map((p) => {
-    const near = clamp(0.5 + p.w * 0.6);
-    return `<circle cx="${round(p.x)}" cy="${round(p.y)}" r="${round((2.1 + 0.7 * near) * (r / 70))}" style="fill:${wire(Math.max(near, 0.35))}"/>`;
+  const rings = ORB.radius.map((_, ring) => {
+    const points = orbRing(ring, 0, r, ORB_STILL)
+      .map(([x, y]) => `${round(cx + x)},${round(cy + y)}`)
+      .join(" ");
+    const near = 1 - ring * 0.4;
+    return `<polygon points="${points}" style="fill:${wire(near)};fill-opacity:.14;stroke:${wire(near)};stroke-width:1.2;stroke-linejoin:round;stroke-opacity:${round(0.95 - ring * 0.15)}"/>`;
   });
   const eye = (side: number) => {
     const x = round(cx + side * r * 0.3);
@@ -148,8 +119,7 @@ function firstmateStill(cx: number, cy: number, r: number): string {
   };
   return [
     `<circle cx="${cx}" cy="${cy}" r="${round(r * 1.05)}" style="fill:var(--accent-glow);opacity:.3"/>`,
-    ...wires,
-    ...dots,
+    ...rings,
     eye(-1),
     eye(1),
   ].join("");

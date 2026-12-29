@@ -1,5 +1,6 @@
 package com.getinfinitary.app
 
+import com.getinfinitary.app.scene.CharacterOrb
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -423,7 +424,7 @@ private fun GlanceMessageBox(colors: GlanceColors, modifier: GlanceModifier) {
 }
 
 /**
- * The first mate as Home draws it at rest, a tesseract in its settled pose, still: a widget plays no motion. Each working
+ * The first mate as Home draws it at rest, a liquid orb in its settled pose, still: a widget plays no motion. Each working
  * task stands beside it as one ember dot, at most six. Glance draws no canvas, so each color is a white picture the
  * widget tints, which keeps the launcher's own day and night switch.
  */
@@ -431,7 +432,7 @@ private fun GlanceMessageBox(colors: GlanceColors, modifier: GlanceModifier) {
 private fun GlanceFirstMate(working: Int, colors: GlanceColors, modifier: GlanceModifier) {
     val density = LocalContext.current.resources.displayMetrics.density
     val side = (88 * density).toInt().coerceAtLeast(1)
-    val layers = GlanceTesseract.layers(side, minOf(working, 6))
+    val layers = GlanceOrb.layers(side, minOf(working, 6))
     Box(modifier.semantics { contentDescription = PhoneMessages.`phoneCharacterFirstMate`() }, contentAlignment = Alignment.Center) {
         Image(ImageProvider(layers.far), null, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(colors.wireDim))
         Image(ImageProvider(layers.near), null, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(colors.wire))
@@ -439,39 +440,29 @@ private fun GlanceFirstMate(working: Int, colors: GlanceColors, modifier: Glance
     }
 }
 
-/** The tesseract's pictures, as the iPhone's `GlanceFirstMate` projects it. */
-internal object GlanceTesseract {
+/** The orb's pictures, as the iPhone's `GlanceFirstMate` projects it. */
+internal object GlanceOrb {
     class Layers(val far: Bitmap, val near: Bitmap, val crew: Bitmap)
 
     private const val FIT = 0.8
 
-    /** The sixteen corners of the unit tesseract, each coordinate ±1; bit k of the index sets axis k (x, y, z, w). */
-    private val vertices: List<DoubleArray> = (0 until 16).map { i -> DoubleArray(4) { k -> if ((i shr k) and 1 == 1) 1.0 else -1.0 } }
-
-    /** Home's settled pose (a 0.4 turn in x–w, 0.9 in y–z), seen in perspective from w and then from z. */
-    fun project(p: DoubleArray, cx: Double, cy: Double, radius: Double): Pair<Double, Double> {
-        val a = 0.4; val b = 0.9
-        val x1 = p[0] * cos(a) - p[3] * sin(a); val w1 = p[0] * sin(a) + p[3] * cos(a)
-        val y1 = p[1] * cos(b) - p[2] * sin(b); val z1 = p[1] * sin(b) + p[2] * cos(b)
-        val k4 = 2.6 / (2.6 - w1 * 0.55); val k3 = 3.4 / (3.4 - z1 * k4 * 0.5)
-        return (cx + x1 * k4 * k3 * radius) to (cy + y1 * k4 * k3 * radius)
-    }
-
     fun layers(side: Int, crew: Int): Layers {
         val center = side / 2.0
-        // Home draws the tesseract at 0.27 of its side in a frame that does not clip; a picture does, so the figure and
+        // Home draws the orb at 0.27 of its side in a frame that does not clip; a picture does, so the figure and
         // its crew are drawn four fifths as large to stay whole inside it.
-        val points = vertices.map { project(it, center, center, side * 0.27 * FIT) }
         val unit = side / 88f
-        fun edges(fourth: Boolean, width: Float): Bitmap {
+        fun rings(which: List<Int>, width: Float): Bitmap {
             val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ALPHA_8)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width * unit; color = android.graphics.Color.WHITE }
             val canvas = Canvas(bitmap)
-            for (i in 0 until 16) for (j in i + 1 until 16) {
-                if (Integer.bitCount(i xor j) != 1) continue
-                // Edges along the fourth axis join the inner cube to the outer one and draw dim, as on Home.
-                if (((i xor j) == 8) != fourth) continue
-                canvas.drawLine(points[i].first.toFloat(), points[i].second.toFloat(), points[j].first.toFloat(), points[j].second.toFloat(), paint)
+            for (ring in which) {
+                val path = android.graphics.Path()
+                for ((k, point) in CharacterOrb.ring(ring, center, side * 0.27 * FIT, CharacterOrb.still).withIndex()) {
+                    val (x, y) = point
+                    if (k == 0) path.moveTo(x.toFloat(), y.toFloat()) else path.lineTo(x.toFloat(), y.toFloat())
+                }
+                path.close()
+                canvas.drawPath(path, paint)
             }
             return bitmap
         }
@@ -482,7 +473,7 @@ internal object GlanceTesseract {
             val angle = -Math.PI / 2 + n * 2 * Math.PI / 6 + Math.PI / 6
             canvas.drawCircle((center + cos(angle) * side * 0.46 * FIT).toFloat(), (center + sin(angle) * side * 0.42 * FIT).toFloat(), 2.5f * unit, fill)
         }
-        return Layers(far = edges(fourth = true, width = 0.8f), near = edges(fourth = false, width = 1f), crew = dots)
+        return Layers(far = rings(listOf(2), 0.8f), near = rings(listOf(0, 1), 1f), crew = dots)
     }
 }
 

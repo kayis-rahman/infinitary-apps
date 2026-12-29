@@ -1,8 +1,8 @@
 // The first mate's calm listening (docs/renderer.md, "The character"): some
-// people feel unwell watching it spin, so while it listens the rings stand
-// still in the app icon's pose and only their light moves, in a slow breath.
-// Every other state moves as it always has. The painter (./firstmatePainter)
-// draws the rings at CALM_REST and lights them from here:
+// people feel unwell watching it move, so while it listens the ripple settles to
+// three still circles and only their light moves, in a slow breath. Every other
+// state moves as it always has. The painter (./firstmatePainter) lights the
+// rings from here:
 //
 // - The rings' light rises from off to full in no less than riseS and falls
 //   back in no less than fallS, so nothing flashes however fast a key arrives.
@@ -22,9 +22,6 @@ export const CALM = {
   /** ...at most this much ring light. */
   breathMax: 0.35,
 } as const;
-
-/** The rings' rest angles while listening (outer, inner): outer point up, inner flat side up, as on the app icon. */
-export const CALM_REST: readonly [number, number] = [0, Math.PI / 6];
 
 /** The inner ring takes this share of the outer ring's light. */
 const INNER_SHARE = 0.85;

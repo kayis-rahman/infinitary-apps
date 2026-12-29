@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "firstmate-liquid-orb",
+      "kind": "improvement",
+      "area": "firstmate",
+      "provenance": { "origin": "change" },
+      "title": "The first mate is now a liquid orb",
+      "body": "Three soft rippling rings take the place of the wireframe cube, on your computer, iPhone, iPad and Android. They settle to still circles while the first mate listens, and ripple harder while it works.",
+      "noPicture": "The figure moves, so a still would not show the change.",
+      "noDocsSite": "No docs site page describes the figure's shape."
+    }
+  ],
+  "exclusions": []
+}

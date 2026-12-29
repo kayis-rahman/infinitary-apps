@@ -54,7 +54,7 @@ struct GlanceURL: ViewModifier {
     }
 }
 
-/// The first mate as Home draws it at rest, a tesseract in its settled pose, still: a widget plays no motion. Each
+/// The first mate as Home draws it at rest, a liquid orb in its settled pose, still: a widget plays no motion. Each
 /// working task stands beside it as one ember dot, at most six, as the crew stands around the first mate on Home.
 struct GlanceFirstMate: View {
     let working: Int
@@ -64,15 +64,13 @@ struct GlanceFirstMate: View {
         Canvas { context, size in
             let side = min(size.width, size.height)
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let points = Self.vertices.map { Self.project($0, center: center, radius: side * 0.27) }
-            var near = Path(), far = Path()
-            for i in 0..<16 { for j in (i + 1)..<16 where (i ^ j).nonzeroBitCount == 1 {
-                // Edges along the fourth axis join the inner cube to the outer one and draw dim, as on Home.
-                var edge = Path(); edge.move(to: points[i]); edge.addLine(to: points[j])
-                if (i ^ j) == 8 { far.addPath(edge) } else { near.addPath(edge) }
-            } }
-            context.stroke(far, with: .color(colors.wireDim), lineWidth: 0.8)
-            context.stroke(near, with: .color(colors.wire), lineWidth: 1)
+            for ring in 0..<3 {
+                var path = Path()
+                path.addLines(CharacterOrb.ring(ring, c: 0, r: side * Self.radius, CharacterOrb.still)
+                    .map { CGPoint(x: center.x + $0.x, y: center.y + $0.y) })
+                path.closeSubpath()
+                context.stroke(path, with: .color(ring == 2 ? colors.wireDim : colors.wire), lineWidth: ring == 2 ? 0.8 : 1)
+            }
             let crew = min(working, 6)
             for n in 0..<crew {
                 let angle = -Double.pi / 2 + Double(n) * 2 * .pi / 6 + .pi / 6
@@ -83,8 +81,9 @@ struct GlanceFirstMate: View {
         .accessibilityLabel(PhoneMessages.phoneCharacterFirstMate())
     }
 
-    /// The sixteen corners of the unit tesseract, each coordinate ±1; bit k of the index sets axis k (x, y, z, w).
-    static let vertices: [[Double]] = (0..<16).map { i in (0..<4).map { (i >> $0) & 1 == 1 ? 1 : -1 } }
+    /// Home's 0.27 of its side, drawn smaller so the outer ring stays clear of the crew dots.
+    static let radius = 0.27
+}
 
     /// Home's settled pose (a 0.4 turn in x–w, 0.9 in y–z), seen in perspective from w and then from z.
     static func project(_ p: [Double], center: CGPoint, radius: Double) -> CGPoint {

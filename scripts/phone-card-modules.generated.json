@@ -67,6 +67,7 @@
     "src/shared/knowledgeReadArgs.ts",
     "src/shared/limitBand.ts",
     "src/shared/linkify.ts",
+    "src/shared/orb.ts",
     "src/shared/panelQuota.ts",
     "src/shared/panelResources.ts",
     "src/shared/panelSettingNames.ts",

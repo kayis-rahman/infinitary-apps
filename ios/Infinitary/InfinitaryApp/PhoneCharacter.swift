@@ -362,7 +362,7 @@ final class CharacterMotion: @unchecked Sendable {
     }
 }
 
-/// The Mac's drawFrame for the phone's states and emotes: the tesseract, its halo, and the two soft-light eyes.
+/// The Mac's drawFrame for the phone's states and emotes: the liquid orb, its halo, and the two soft-light eyes.
 enum CharacterPainter {
     struct RGB: Sendable {
         var r, g, b: Double
@@ -376,23 +376,20 @@ enum CharacterPainter {
     }
     fileprivate struct Point { var x, y, depth, w: Double }
 
-    private static let edges: [(Int, Int)] = (0..<16).flatMap { i in
-        (i + 1..<16).filter { j in (i ^ j).nonzeroBitCount == 1 }.map { (i, $0) }
-    }
-    /// The listening form: two hexagons standing in the app icon's pose, and the inner square's vertices sinking to the centre.
+    /// The 16 points an emote moves, by the ring each rests on, each list going round.
     private static let rings = [[0, 1, 5, 4, 12, 8], [9, 11, 10, 14, 15, 13], [2, 3, 7, 6]]
     private static let slots: [(ring: Int, k: Int, n: Int)] = (0..<16).map { vertex in
         let ring = rings.firstIndex { $0.contains(vertex) }!
         return (ring, rings[ring].firstIndex(of: vertex)!, rings[ring].count)
     }
-    private static let ringEdge = edges.map { p, q in
-        let a = slots[p], b = slots[q]
-        return a.ring == b.ring && a.ring < 2 && ((a.k + 1) % a.n == b.k || (b.k + 1) % b.n == a.k)
-    }
+    /// The strands between the points: each ring's own cycle.
+    private static let edges: [(Int, Int)] = rings.flatMap { ring in ring.indices.map { (ring[$0], ring[($0 + 1) % ring.count]) } }
+    /// How near each ring's points read, which the emotes colour by (positive is near).
+    private static let ringNear = [1, 0.4, -1]
 
     fileprivate struct Primitives {
-        var edgeAlpha = [Double](repeating: 0, count: 32), edgeMix = [Double](repeating: 0, count: 32)
-        var edgeCore = [Double](repeating: 0, count: 32), edgeSkip = [Bool](repeating: true, count: 32)
+        var edgeAlpha = [Double](repeating: 0, count: 16), edgeMix = [Double](repeating: 0, count: 16)
+        var edgeCore = [Double](repeating: 0, count: 16), edgeSkip = [Bool](repeating: true, count: 16)
         var dotAlpha = [Double](repeating: 0, count: 16), dotMix = [Double](repeating: 0, count: 16)
         var dotR = [Double](repeating: 0, count: 16), dotCore = [Double](repeating: 0, count: 16)
     }
@@ -491,8 +488,8 @@ enum CharacterPainter {
 
         // Every body transform feeds the same projected points for the combined glow and crisp pass.
         let reply = CharacterReply.frame(p.mode, et)
-        var rotation = reply.rot, ty = reply.ty * s, sx = reply.sx, sy = reply.sy
-        let pitch = reply.pitch, replyGlow = reply.glow
+        var rotation = reply.rot, ty = reply.ty * s - reply.pitch * R * 0.2, sx = reply.sx, sy = reply.sy
+        let replyGlow = reply.glow
         var spin = reply.spin
         if p.mode == .greet {
             let bow = sin(min(1, et / 0.55) * .pi) * 0.14
@@ -525,30 +522,18 @@ enum CharacterPainter {
         context.fill(Path(CGRect(x: 0, y: 0, width: s, height: s)), with: .radialGradient(
             PenGradient(colors: [bright.color(glowA), bright.color(0)]), center: CGPoint(x: c, y: c), startRadius: 0, endRadius: s / 2))
 
-        // Rotate xw and yz, then project 4D to 3D to 2D.
-        let ca = cos(p.a + spin), sa = sin(p.a + spin), cb = cos(p.b + pitch), sb = sin(p.b + pitch)
-        for i in 0..<16 {
-            let x: Double = i & 1 != 0 ? 1 : -1, y: Double = i & 2 != 0 ? 1 : -1
-            let z: Double = i & 4 != 0 ? 1 : -1, w: Double = i & 8 != 0 ? 1 : -1
-            let x1 = x * ca - w * sa, w1 = x * sa + w * ca, y1 = y * cb - z * sb, z1 = y * sb + z * cb
-            let k4 = 2.6 / (2.6 - w1 * 0.55), k3 = 3.4 / (3.4 - z1 * k4 * 0.5)
-            cache.points[i] = Point(x: c + x1 * k4 * k3 * R * 0.5, y: c + y1 * k4 * k3 * R * 0.5, depth: (k4 + k3) / 2, w: w1)
-        }
+        // Each point rests on its ring, unseen until an emote takes it. A spin turns the ripple and the points
+        // together; listening settles the ripple to still circles.
         let f = cur.flat * cur.flat * (3 - 2 * cur.flat)
-        if f > 0.001 {
-            let rf = s * 0.4 * breathe
-            for i in 0..<16 {
-                let slot = slots[i]
-                if slot.ring == 2 {
-                    cache.points[i].x += (c - cache.points[i].x) * f; cache.points[i].y += (c - cache.points[i].y) * f
-                    continue
-                }
-                // The rings stand still in the app icon's pose: listening never spins.
-                let angle = CharacterCalm.rest[slot.ring] + Double(slot.k) / Double(slot.n) * 2 * .pi - .pi / 2
-                let radius = (slot.ring == 0 ? 1 : 0.62) * rf
-                cache.points[i].x += (c + cos(angle) * radius - cache.points[i].x) * f
-                cache.points[i].y += (c + sin(angle) * radius - cache.points[i].y) * f
-            }
+        let turn = spin * CharacterOrb.turns
+        let ripple = CharacterOrb.Ripple(
+            phaseA: p.a * 2.4 + now / 1000 * 0.3, phaseB: p.b * 3 + now / 1000 * 0.2,
+            depth: (CharacterOrb.ripple + CharacterOrb.heatRipple * heat) * (1 - f) + cur.jitter * sin(et * .pi) * 0.09, turn: turn)
+        for i in 0..<16 {
+            let slot = slots[i]
+            let angle = Double(slot.k) / Double(slot.n) * 2 * .pi - .pi / 2 + (slot.ring == 1 ? .pi / 6 : 0) + turn
+            let at = CharacterOrb.point(slot.ring, angle, c: c, r: R, ripple)
+            cache.points[i] = Point(x: at.x, y: at.y, depth: 1.1, w: ringNear[slot.ring])
         }
         for i in 0..<16 {
             let jitter = cur.jitter * sin(et * .pi) * 0.09 * R
@@ -597,6 +582,11 @@ enum CharacterPainter {
         }
 
 
+        // The rings' outlines, posed like the points, and how much of the body is still liquid: what an emote has not
+        // taken. The rings give up exactly this much light and the points and strands take it.
+        let outlines = (0..<3).map { CharacterOrb.ring($0, c: c, r: R, ripple).map { posed($0.x, $0.y) } }
+        let loose = min(1, max(cache.sky.map(\.progress).max() ?? 0, stormProgress.max() ?? 0, meteorHush, squeeze))
+
         // Resolve every edge and dot once; the halo and the crisp pass both replay them.
         let neon = heat
         for (i, (p0, q0)) in edges.enumerated() {
@@ -605,19 +595,14 @@ enum CharacterPainter {
             let depth = (P.depth + Q.depth) / 2 - 0.9
             var alpha = max(0.3, min(0.9, 0.35 + depth * 0.5)) * boost
             if cur.shimmer > 0 { alpha *= 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * sin(now / 240 + Double(i) * 2.7)) }
-            if !ringEdge[i] {
-                alpha *= 1 - f
-            } else {
-                alpha += (min(1, 0.85 * boost) - alpha) * f
-            }
             alpha *= 1 - min(cache.sky[p0].progress, cache.sky[q0].progress) * 0.97
             // A storm's wire fades by the farther of its two ends, so it knits again only once both are home.
             if meteorVariant != nil { alpha *= meteorWire * (1 - max(stormProgress[p0], stormProgress[q0]) * 0.97) }
             // The cinch dims the outer cell and lifts every wire at its end.
             if P.w > 0 && Q.w > 0 { alpha *= cinchBody.outer }
-            alpha *= (1 + 0.5 * cinchLift) * (1 + 0.5 * squeeze)
+            alpha *= (1 + 0.5 * cinchLift) * (1 + 0.5 * squeeze) * loose
             if alpha < 0.02 { continue }
-            let m = max(clamp01(0.5 + (P.w + Q.w) * 0.35), f * 0.9, squeeze)
+            let m = max(clamp01(0.5 + (P.w + Q.w) * 0.35), squeeze)
             cache.prims.edgeSkip[i] = false
             cache.prims.edgeMix[i] = max(m, 0.6 * meteorLit)
             cache.prims.edgeAlpha[i] = min(1, alpha * (0.85 + 0.15 * m) * (1 + 0.9 * p.flicker * CharacterFlicker.wire(i, now)))
@@ -627,9 +612,9 @@ enum CharacterPainter {
         }
         for i in 0..<16 {
             let P = cache.points[i]
-            let fade = (slots[i].ring == 2 ? 1 - f : 1) * cache.sky[i].fade
+            let fade = loose * cache.sky[i].fade
             let pulseK = 1 + cur.pulse * 0.6 * max(0, sin(now / 300 + Double(i) * 0.8))
-            let m = max(clamp01(0.5 + P.w * 0.6), f)
+            let m = clamp01(0.5 + P.w * 0.6)
             cache.prims.dotMix[i] = m
             cache.prims.dotR[i] = (2.1 + 0.7 * m) * pulseK * (s / 280) * cache.sky[i].scale
             cache.prims.dotAlpha[i] = min(1, max(0.65, min(1, 0.6 + (P.depth - 0.9) * 0.5)) * boost) * fade * (1 + 0.4 * cinchLift)
@@ -640,12 +625,39 @@ enum CharacterPainter {
             CharacterCinch.drawUnder(frame, k: cinchK, gate: p.cinchGate, arrival: cinchFlight.arrival, still: p.still, c: c, r0: R0, size: s,
                                      dim: dimUse, bright: bright, boost: boost, in: &context)
         }
+        // The rings: breathing with the calm light while listening, wavering with a token flicker, the outer one
+        // dimming in a cinch.
+        let calmBreath = (p.calm.map { $0.light(ring: 0) / CharacterCalm.breathMax } ?? 0) * f
+        let liquid = (1 - loose) * boost * (1 - 0.58 * meteorHush) * (1 + 0.5 * cinchLift)
+        let ringPaths = outlines.map { outline in
+            Path { path in
+                for (k, point) in outline.enumerated() {
+                    let at = CGPoint(x: point.x, y: point.y)
+                    if k == 0 { path.move(to: at) } else { path.addLine(to: at) }
+                }
+                path.closeSubpath()
+            }
+        }
+        let ringAlpha = (0..<3).map { ring in
+            let shimmer = 1 - cur.shimmer * 0.3 * (0.5 + 0.5 * sin(now / 240 + Double(ring) * 2.7))
+            let waver = 1 + 0.85 * (p.flicker > 0 ? p.flicker * CharacterFlicker.wire(ring, now) : 0)
+            let outer = ring == 0 ? cinchBody.outer : 1
+            return min(1, (0.5 - Double(ring) * 0.1 + heat * 0.2 + calmBreath * 0.3) * liquid * shimmer * waver * outer)
+        }
+        let ringFill = 0.14 + heat * 0.06, ringWidth = 1.5 * (1 + cur.pulse * 0.3 * max(0, sin(now / 300)))
+        func drawRings(_ context: inout ScenePen, _ color: RGB) {
+            for (ring, path) in ringPaths.enumerated() where ringAlpha[ring] > 0.01 {
+                context.fill(path, with: .color(color.color(ringAlpha[ring] * ringFill)))
+                context.stroke(path, with: .color(color.color(ringAlpha[ring])), style: StrokeStyle(lineWidth: ringWidth, lineJoin: .round))
+            }
+        }
         // The halo: every hot primitive in one tint, accumulated, blurred once and laid under the wires.
         let halo = min(1.6, neon * haloBoost)
         if halo > 0.02 {
             let tint = hot.mix(RGB(255, 236, 200), 0.3)
             context.blurredLayer(bounds: CGRect(x: 0, y: 0, width: s, height: s), radius: 7 * halo * (s / 280), opacity: min(1, 0.9 * halo)) { mask in
                 mask.blendMode = .plusLighter
+                drawRings(&mask, tint)
                 paint(cache.prims, cache.points, in: &mask) { _, _ in tint }
             }
         }
@@ -656,6 +668,7 @@ enum CharacterPainter {
             CharacterWarp.drawSphere(et, c: c, r: R, time: now / 1000, bright: bright, background: bg, boost: boost, in: &context)
         }
         CharacterSky.draw(p, over: false, context: &context, c: c, r: R, color: bright.color(1), background: bg.color(1))
+        drawRings(&context, bright)
         paint(cache.prims, cache.points, in: &context) { kind, mix in
             switch kind {
             case .edge: dimUse.mix(bright, mix)
@@ -670,18 +683,11 @@ enum CharacterPainter {
             // white core would vanish, so the rings take the accent there.
             let lightBg = (bg.r + bg.g + bg.b) / 3 > 128
             let wide = lightBg ? acc : bright, core = lightBg ? acc : bright.mix(RGB(255, 248, 235), 0.8)
-            for (index, ring) in rings.prefix(2).enumerated() {
+            for index in 0..<2 {
                 let L = min(1, calm.light(ring: index)) * f
                 if L < 0.02 { continue }
-                let path = Path { path in
-                    for (k, v) in ring.enumerated() {
-                        let point = CGPoint(x: cache.points[v].x, y: cache.points[v].y)
-                        if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                    }
-                    path.closeSubpath()
-                }
                 for (width, color, alpha) in [(7.0, wide, 0.2 * L), (3.2, wide, 0.34 * L), (1.5, core, min(1, 0.95 * L))] {
-                    context.stroke(path, with: .color(color.color(alpha)), style: StrokeStyle(lineWidth: width * s / 280, lineJoin: .round))
+                    context.stroke(ringPaths[index], with: .color(color.color(alpha)), style: StrokeStyle(lineWidth: width * s / 280, lineJoin: .round))
                 }
             }
         }
@@ -695,7 +701,7 @@ enum CharacterPainter {
                                     corners: corners.isEmpty ? cache.points.map { CGPoint(x: $0.x, y: $0.y) } : corners, bright: bright, in: &context)
         }
 
-        // The eyes: two soft lights in the inner cell, with white-hot cores, on the wires' colour family.
+        // The eyes: two soft lights inside the inner ring, with white-hot cores, on the wires' colour family.
         let eyeBase = acc.mix(hot, heat), eyeCol = eyeBase.mix(RGB(255, 246, 230), 0.45)
         let gxo = p.eyeX * R * 0.1, gyo = p.eyeY * R * 0.08
         // The supernova draws the eyes in through the collapse and opens them wide after.

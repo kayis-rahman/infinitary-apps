@@ -1,7 +1,7 @@
 import Foundation
 
 /// The first mate's calm listening (calm.ts, docs/renderer.md, "The character"), from the desktop's own numbers: while it
-/// listens the rings stand still in the app icon's pose and only their light moves, in a slow breath that rises from
+/// listens the rings are still circles and only their light moves, in a slow breath that rises from
 /// off to full in no less than `riseS` and falls in no less than `fallS`, so nothing flashes.
 struct CharacterCalm: Sendable, Equatable {
     static var tuning: [String: Double] { CharacterCatalog.shared.calm }
@@ -9,8 +9,6 @@ struct CharacterCalm: Sendable, Equatable {
     static var fallS: Double { tuning["fallS"]! }
     static var breathS: Double { tuning["breathS"]! }
     static var breathMax: Double { tuning["breathMax"]! }
-    /// The rings' rest angles (outer, inner): outer point up, inner flat side up.
-    static var rest: [Double] { [tuning["restOuter"]!, tuning["restInner"]!] }
 
     /// The rings' own light, moved only at the fade rates.
     var ring = 0.0
