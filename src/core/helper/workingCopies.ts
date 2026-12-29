@@ -500,8 +500,15 @@ export class WorkingCopies {
                 pushURLs === (await rewritten(project.pushOrigin ?? project.origin)))
             );
           };
+          const working = workingBranch ? [workingBranch] : [];
           if (!(await routed().catch(() => false))) {
-            await inheritWorktreeRemotes(existing.repoDir, existing.cwd, project, existing.branch);
+            await inheritWorktreeRemotes(
+              existing.repoDir,
+              existing.cwd,
+              project,
+              existing.branch,
+              working,
+            );
             await bindCloneRemote(existing.cwd, project, existing.branch);
             if (!(await routed()))
               throw new Error(
@@ -509,9 +516,10 @@ export class WorkingCopies {
               );
           }
           await this.forgetSavedNames(existing.repoDir);
-          await narrowFetches(existing.repoDir, () => (workingBranch ? [workingBranch] : []), {
-            origin: true,
-          });
+          await narrowFetches(existing.repoDir, () => working, { origin: true });
+          // A task's own clone keeps remote lines that narrowing its repository does not reach.
+          if (taskCloneAt(existing.cwd))
+            await narrowFetches(existing.cwd, () => working, { origin: true });
           // A copy made before branches were noted here keeps the one it was made on.
           if (branch || !(await this.branchNote(task)))
             await this.noteBranch(task, {

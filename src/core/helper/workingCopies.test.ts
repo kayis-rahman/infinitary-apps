@@ -274,6 +274,43 @@ describe("the working copies a computer that runs work keeps", () => {
     ]);
   });
 
+  it("narrows a task's own clone, and names the working branch there when it is bound again", async () => {
+    const { origin, seed } = await project();
+    for (const branch of ["staging", "other"])
+      await git(seed, ["push", "--quiet", "origin", `HEAD:${branch}`]);
+    const fork = join(scratchDir("infinitary-copies-fork-"), "fork.git");
+    await git(seed, ["init", "--quiet", "--bare", "--initial-branch=main", fork]);
+    const copies = new WorkingCopies(scratchDir("infinitary-copies-computer-"), {
+      pool: false,
+      runtimeFact: async (runtime) => ({ runtime, state: "ready" }),
+    });
+    const prepare = (project: { origin: string; pushOrigin?: string }, workingBranch?: string) =>
+      copies.prepare(
+        "t-one",
+        project,
+        undefined,
+        undefined,
+        undefined,
+        workingBranch,
+        undefined,
+        "podman",
+      );
+    const made = await prepare({ origin });
+    await git(made.dir, ["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+
+    await prepare({ origin, pushOrigin: fork }, "staging");
+
+    const task = gitModule.taskRemoteName(made.branch);
+    await git(made.dir, ["fetch", "--quiet", "--all"]);
+    const tracked = await git(made.dir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
+    expect(tracked.split("\n").filter((ref) => !ref.endsWith("/HEAD"))).toEqual([
+      `refs/remotes/${task}/main`,
+      `refs/remotes/${task}/staging`,
+      "refs/remotes/origin/main",
+      "refs/remotes/origin/staging",
+    ]);
+  });
+
   it("starts a new working copy from the working branch the prepare order names", async () => {
     const { origin, main, seed } = await project();
     await git(seed, ["checkout", "-b", "staging"]);
