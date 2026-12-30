@@ -82,8 +82,8 @@ import {
   repositoryAt,
   syncTaskClone,
 } from "./taskClone";
-import { narrowTaskFetches } from "./taskFetches";
 import { taskCloneAt } from "./taskCloneFile";
+import { narrowTaskFetches } from "./taskFetches";
 import { trackedIntegrationRefs } from "./trackedIntegrationRefs";
 import {
   assertCheckoutRoot,

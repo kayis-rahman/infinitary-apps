@@ -24,11 +24,13 @@ export function installSaid(install: Exclude<DependencyInstall, { outcome: "skip
 /** The last meaningful line of a failed install, for a timeline-sized reason. */
 export function installError(caught: unknown): string {
   const failure = caught as { stderr?: string; message?: string; killed?: boolean };
+  // i18n-exempt: a failure reason in the tool's own words, in the place pnpm's own error lines fill
   if (failure.killed) return "timed out";
   const lines = `${failure.stderr ?? ""}\n${failure.message ?? ""}`
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
+  // i18n-exempt: a failure reason in the tool's own words, in the place pnpm's own error lines fill
   const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
   return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
 }

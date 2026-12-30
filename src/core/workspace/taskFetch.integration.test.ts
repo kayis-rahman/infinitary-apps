@@ -48,6 +48,8 @@ async function project(options: Parameters<typeof service>[0] = {}) {
   const { workspace, paths } = await service({ workingBranch: () => "release", ...options });
   const repo = join(scratchDir("infinitary-task-fetch-home-"), "project");
   await git(seed, ["clone", "--quiet", address, repo]);
+  // Background maintenance after a fetch removes its lock while a task's clone copies the objects.
+  await git(repo, ["config", "maintenance.auto", "false"]);
   return { address, seed, repo, workspace, paths };
 }
 
