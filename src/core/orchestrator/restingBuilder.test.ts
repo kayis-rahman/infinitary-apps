@@ -396,10 +396,10 @@ describe("the first mate's wake when a resting change's checks run past the watc
 
   it("says the change waits for a batch when only the batch line's mark is pending", () => {
     const waiting = timedOut([
-        { name: "linux-checks", state: "success" },
-        { name: "mac-checks", state: "success" },
-        { name: "infinitary/queue", state: "pending" },
-      ]);
+      { name: "linux-checks", state: "success" },
+      { name: "mac-checks", state: "success" },
+      { name: "infinitary/queue", state: "pending" },
+    ]);
     const outcome = outcomeOf(waiting);
     // It asks nothing of a busy first mate, so it rides its next turn (docs/inbox.md).
     expect(mayWait(longChecksWake(record, waiting)?.facts)).toBe(true);

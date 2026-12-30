@@ -529,7 +529,11 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed,
   an answer the first mate asked a crewmate for (`requested-response`),
   a report on Careful work whose builder is still working (`carefulUnreviewed.held`), which says to start no review yet,
-  and a merge notice that asks nothing of the first mate (`settled` with `nothingOwed`): the host reads long checks again, sends a repair stop to the crewmate itself, or runs a kept merge again on its own (`waitAsksNothing` in `mergeWaits.ts`). A failed check, a conflict or a refusal goes at once.
+  and a merge notice that asks nothing of the first mate (`settled` with `nothingOwed`):
+  the host reads long checks again,
+  sends a repair stop to the crewmate itself,
+  or runs a kept merge again on its own (`waitAsksNothing` in `mergeWaits.ts`).
+  A failed check, a conflict or a refusal goes at once.
 - **What never waits.**
   Everything else.
   A report that may wait goes at once when it also carries filed follow-ups,

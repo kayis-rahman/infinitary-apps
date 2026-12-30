@@ -119,7 +119,10 @@ const AT_ONCE: [string, WakeFacts][] = [
   ["12 with a Careful version nobody reviews", report({ carefulUnreviewed: CAREFUL })],
   [
     "work still running beside an ask for the first mate",
-    report({ carefulUnreviewed: { ...CAREFUL, held: true }, needsFirstmate: "start the next part" }),
+    report({
+      carefulUnreviewed: { ...CAREFUL, held: true },
+      needsFirstmate: "start the next part",
+    }),
   ],
   ["a merge outcome that may need the first mate", settled()],
   [
