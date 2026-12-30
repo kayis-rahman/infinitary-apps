@@ -37,6 +37,7 @@ const settled = (more: { nothingOwed?: true } = {}): WakeFacts => ({
   outcome: "The kept merge waits.",
   ...more,
 });
+const UNSTARTED = { key: "INF-2801" } as unknown as NonNullable<Report["unstartedReview"]>;
 const findings = { key: "INF-2800", verdict: "findings" } as unknown as NonNullable<
   Report["review"]
 >;
@@ -73,6 +74,10 @@ const WAITS: [string, WakeFacts][] = [
   [
     "Careful work whose builder is still working",
     report({ carefulUnreviewed: { ...CAREFUL, held: true } }),
+  ],
+  [
+    "held Careful work whose review was refused a start",
+    report({ carefulUnreviewed: { ...CAREFUL, held: true }, unstartedReview: UNSTARTED }),
   ],
   // The captain's choice on INA-79: it waits unless a message of theirs waits on it
   // (`routineWakes.crew.test.ts`).
@@ -117,6 +122,14 @@ const AT_ONCE: [string, WakeFacts][] = [
     report({ carefulUnreviewed: { ...CAREFUL, held: true }, needsFirstmate: "start the next part" }),
   ],
   ["a merge outcome that may need the first mate", settled()],
+  [
+    "a refused review while a proof waits for a reader",
+    report({
+      carefulUnreviewed: { ...CAREFUL, held: true },
+      proofUnread: PROOF,
+      unstartedReview: UNSTARTED,
+    }),
+  ],
   ["5 of finished work", report({ waiting: [HELD], finished: true })],
   ["2 of an answer still up for the captain", report({ answerUp: "saved" })],
   [
