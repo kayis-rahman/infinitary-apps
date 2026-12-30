@@ -373,7 +373,7 @@ describe("routine reports ride along", () => {
     120_000,
   );
 
-  // The captain's choice on INA-79: an answer the first mate asked for waits like a routine report
+  // Intent: an answer the first mate asked for waits like a routine report
   // while it is busy, except one a message of theirs waits on.
   it.each([
     ["no message waits on it", false],

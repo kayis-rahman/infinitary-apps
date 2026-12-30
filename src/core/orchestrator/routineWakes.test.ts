@@ -68,7 +68,7 @@ const WAITS: [string, WakeFacts][] = [
       afterVerdict: true,
     },
   ],
-  // INA-79's count of 4,330 turns: merge waits and check-back reports on Careful work ended without a
+  // Intent: merge waits and reports on Careful work still being built often end a turn without a
   // tool call, so they ride along like a routine report.
   ["a merge wait that asks nothing of the first mate", settled({ nothingOwed: true })],
   [
@@ -79,10 +79,10 @@ const WAITS: [string, WakeFacts][] = [
     "held Careful work whose review was refused a start",
     report({ carefulUnreviewed: { ...CAREFUL, held: true }, unstartedReview: UNSTARTED }),
   ],
-  // The captain's choice on INA-79: it waits unless a message of theirs waits on it
+  // It waits unless a message of the captain's waits on it
   // (`routineWakes.crew.test.ts`).
   [
-    "704 answers the first mate asked for",
+    "an answer the first mate asked for",
     {
       kind: "requested-response",
       requestId: "rq-41",

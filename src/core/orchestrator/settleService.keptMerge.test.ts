@@ -558,8 +558,8 @@ describe("what a kept merge's wait shows", () => {
     },
   );
 
-  // The count behind INA-79: a wait the host settles by itself asks nothing of the first mate, so
-  // its wake may ride the next turn; a stop someone must act on goes at once.
+  // Intent: fewer first-mate turns that act on nothing. A wait the host settles by itself asks
+  // nothing, so its wake may ride the next turn; a stop someone must act on goes at once.
   it.each<[string, MergeStop, "failure" | "pending", boolean]>([
     ["checks still running", "checks", "pending", true],
     ["a failed check", "checks", "failure", false],
