@@ -958,10 +958,13 @@ export class CrewToolHooks {
         : {}),
       // An operation reads and reruns workflow runs with no pull request: its
       // check_change records the diagnosis and reserves the rerun (INF-2146).
+      // Its batch declaration answers a held batch, not a pull request of its own.
       ...(deliverableOf(this.core.options.tasks.get(task.id)) === "operation"
         ? {
             onCheckChange: async (input?: CheckChangeInput) =>
-              declareRunCheck(this.core.options.tasks, task.id, input ?? {}, this.core.now()),
+              input?.batch && checkChange
+                ? checkChange(task.id, input)
+                : declareRunCheck(this.core.options.tasks, task.id, input ?? {}, this.core.now()),
           }
         : {}),
       ...(readWorkflow

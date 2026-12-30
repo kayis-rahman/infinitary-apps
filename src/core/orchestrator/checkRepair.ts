@@ -191,7 +191,8 @@ export function declareCheckAction(
  * operation): it has no pull request to read or merge, so it records only
  * a diagnosis of a workflow run it read, a reserved failed-job rerun, or
  * a flake declaration, on the same repair ledger a change's are
- * (docs/delivery-rigor.md, "A run with no pull request").
+ * (docs/delivery-rigor.md, "A run with no pull request"). A batch
+ * declaration never reaches here: the hooks hand it to the change tool.
  */
 export function declareRunCheck(
   tasks: TaskService,

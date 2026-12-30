@@ -209,6 +209,15 @@ describe("the sign-in where a project lives", () => {
     expect(tasks.get(taskId)?.delivery?.ciRepair?.rerun).toEqual({ ...rerun, runId: 40862271620 });
     expect(await spec?.onCheckChange?.({ pull: 4 })).toContain("ships no change");
     expect(checkChange).not.toHaveBeenCalled();
+
+    // A bug being fixed: an operation filed to repair a held batch was answered "this task
+    // has no pull request" for its batch declaration, so the batch stayed held.
+    const batch = {
+      sendBack: [{ task: "FAP-512", reason: "it has no tester note" }],
+      evidence: "Only the note check failed, and only FAP-512 is in the batch.",
+    };
+    await spec?.onCheckChange?.({ batch });
+    expect(checkChange).toHaveBeenCalledWith(taskId, { batch });
   });
 });
 

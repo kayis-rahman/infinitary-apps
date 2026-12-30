@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "operation-answers-held-batch",
+      "kind": "fix",
+      "area": "delivery",
+      "title": "A held batch can be repaired by a task with nothing to ship",
+      "body": "When a batch of approved changes was held and the crewmate repairing it had no change of its own, the app refused to let it send a change back, and the batch stayed held. It can now send changes back, so the rest of the batch can go on.",
+      "noPicture": "The fix is in what the app accepts from a crewmate; no screen changes.",
+      "noDocsSite": "No page describes which tasks can repair a held batch.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

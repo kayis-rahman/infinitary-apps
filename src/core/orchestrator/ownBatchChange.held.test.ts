@@ -253,6 +253,24 @@ describe("a repair's answer to its project's held batch", () => {
     expect(at.open()?.members).toHaveLength(3);
   });
 
+  // A bug being fixed: a batch repair that ships no change (an operation) could not answer
+  // its held batch. It sends changes back like any repair, and has no fix of its own to give.
+  it("takes a send-back from a repair that ships no change, and refuses it as the batch's fix", async () => {
+    const at = await held({ shape: { kind: "chore", deliverable: "operation" } });
+    const tool = at.service.checkTool;
+    const sendBack = [{ task: "parser01", reason: "its date test fails on the batch's version" }];
+
+    expect(await tool.checkForCrew(TASK, { batch: { fix: true, sendBack, evidence } })).toBe(
+      BATCH_DECLARATION_WORDS.operationFix,
+    );
+    expect(at.heard.sentBack).toEqual([]);
+
+    expect(await tool.checkForCrew(TASK, { batch: { sendBack, evidence } })).toBe(
+      BATCH_DECLARATION_WORDS.sentBack(1),
+    );
+    expect(at.heard.sentBack).toEqual([{ taskId: "parser01", reason: sendBack[0]?.reason }]);
+  });
+
   it("refuses a declaration with no evidence, with neither answer, and one sent beside another declaration", async () => {
     const at = await held();
     const tool = at.service.checkTool;

@@ -16,6 +16,7 @@ import { CardStore } from "../../src/core/storage/cardStore";
 import { InboxStore } from "../../src/core/storage/inboxStore";
 import { seedProject } from "../../src/core/workspace/seedProject";
 import type { ChangePresentation } from "../../src/shared/changePresentation";
+import type { WorkShape } from "../../src/shared/routingPolicy";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "../../src/shared/risk";
 import { BATCH_BASE, BatchHostForge, METER_DESTINATION, standInGit } from "./batchHost";
 import { moment } from "./moment";
@@ -80,6 +81,8 @@ export function home(
     forge?: BatchHostForge;
     /** The task's working copy, where a case reads its commits with git. */
     worktreeDir?: string;
+    /** The task's work shape, where a case needs a repair that ships no change. */
+    shape?: WorkShape;
     /** The crewmate request a batch write is asked inside, and its wait's timer, as the app wires them. */
     turns?: Pick<BatchesOptions, "request" | "schedule">;
     /** The deletion of leftover branches, where a case keeps a pass waiting on something it sent. */
@@ -117,6 +120,7 @@ export function home(
   insertTask(at.tasks, {
     repoId: REPO,
     ...(where.worktreeDir ? { worktreeDir: where.worktreeDir } : {}),
+    ...(where.shape ? { shape: where.shape } : {}),
   });
   at.readHead.mockImplementation(async () => forge.pushed ?? "");
   // No change here is moved onto another task's version, so no pass waits to read one.

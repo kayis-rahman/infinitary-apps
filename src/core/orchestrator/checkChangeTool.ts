@@ -63,6 +63,7 @@ import type { MergeReviews } from "./mergeReviews";
 import { publicationRepo, savedRequestAtRepo } from "./publicationRepo";
 import { repairBaseRefusal } from "./repairBase";
 import { taskChangeReader } from "./reviewCarry";
+import { deliverableOf } from "./workShape";
 
 // i18n-exempt: a tool answer served to the agent, not shown to a person
 const confirmedRunWords = (run: DeclaredRun, without = "") =>
@@ -115,6 +116,8 @@ export const BATCH_DECLARATION_WORDS = {
   evidence:
     "Batch declaration refused: evidence is empty. Say how you accounted for every failed test against every change in the batch.",
   one: "Batch declaration refused: give fix true, fix false, sendBack, passed, or fix true with one of them.",
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
+  operationFix: `Batch declaration refused: this task ships no change, so it has no fix to give the batch. Declare sendBack or passed without fix true, or report with ${appTool("report")} needs_firstmate asking for a change task to repair the batch.`,
   // i18n-exempt: a tool answer served to the agent, not shown to a person
   fixWithdrawn:
     "Recorded: this task's fix declaration was withdrawn from the held batch's repair set.",
@@ -818,6 +821,8 @@ export class CheckChangeTool {
     const open = repoId && batches ? batches.record(repoId).open : undefined;
     if (!record || !repoId || !batches || !open?.hold) return BATCH_DECLARATION_WORDS.none;
     if (!batch.evidence.trim()) return BATCH_DECLARATION_WORDS.evidence;
+    if (batch.fix === true && deliverableOf(record) === "operation")
+      return BATCH_DECLARATION_WORDS.operationFix;
     const back = batch.sendBack ?? [];
     const passed = batch.passed?.trim();
     if (batch.fix !== true && batch.fix !== false && back.length === 0 && !passed)

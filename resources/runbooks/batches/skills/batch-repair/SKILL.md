@@ -27,6 +27,7 @@ Never run a check again to see whether it passes before this accounting is done.
 
 Once the accounting has found the cause, fix forward by default, and send a change back only when the fix belongs with the change's own crewmate.
 Choose by what the fix has to touch, not by which change caused the failure.
+A task that ships no change has no fix of its own to give: when the answer is to fix forward, report with `{{tool:report}}` needs_firstmate asking for a change task to repair the batch.
 
 In these rules, the code under test is what makes the project do what a change says: the code it runs, builds or ships.
 The tests, test data, generated files, check lists, pinned versions and comments around it are not.

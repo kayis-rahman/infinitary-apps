@@ -180,6 +180,7 @@ If the test needs work outside the change that is not built yet, the crewmate ta
 The story's Not done names the coverage left out; removal of a pre-existing test still follows the project's rules.
 The draft-journey case in `tests/fixtures/delivery-judgment/` exercises this choice on a disposable change.
 An operation, which ships no change and has no pull request, holds the same `check_change` for a workflow run it read: it records the diagnosis, reserves a rerun and declares a flake there, and refuses a pull request reading or a repair (`declareRunCheck`, INF-2146).
+As a held batch's repair it also declares `batch`, except `fix` `true`, since it has no change to add (`docs/forge.md`, "A held batch").
 The diagnosis's description asks a baseline failure for untouched-main reproduction evidence and a separately owned task, which the diagnosis names as its `dependencyTask`; the host refuses only a task outside the project or one that would close a wait loop.
 The first mate coordinates its dependency.
 The host relays each finished run of the checks of the branch work goes into, the working branch when the project sets one, to the waiting crewmate, once per commit, and that task's close, and the crewmate judges whether the wait is cleared (FI3-250, INF-833 Fix 4).
