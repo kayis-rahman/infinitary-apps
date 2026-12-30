@@ -515,7 +515,7 @@ A crewmate reports through a shell command, and a command that outlasts its shel
 
 ## Routine reports ride along
 
-While the first mate is busy, a report that asks nothing of it starts no turn of its own and goes, whole, with its next turn (#1748).
+While the first mate is busy, a report or a merge notice that asks nothing of it starts no turn of its own and goes, whole, with its next turn (#1748).
 Every turn reads the whole conversation again, so a turn for each routine report is the largest cost of a big crew.
 The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it for its own turns and for a captain's live message.
 
@@ -526,7 +526,10 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   A report on a task that other started work waits on,
   a report made while the task's review stands at findings,
   a report no row of the sort but its last two answered (`stopped`),
-  and a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed.
+  a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed,
+  an answer the first mate asked a crewmate for (`requested-response`),
+  a report on Careful work whose builder is still working (`carefulUnreviewed.held`), which says to start no review yet,
+  and a merge notice that asks nothing of the first mate (`settled` with `nothingOwed`): the host reads long checks again, sends a repair stop to the crewmate itself, or runs a kept merge again on its own (`waitAsksNothing` in `mergeWaits.ts`). A failed check, a conflict or a refusal goes at once.
 - **What never waits.**
   Everything else.
   A report that may wait goes at once when it also carries filed follow-ups,
@@ -538,7 +541,8 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   an unread proof or Careful version,
   a stall,
   or the captain's own words.
-  So do a blocked review, a missing verdict and an answer the first mate asked for.
+  So do a blocked review and a missing verdict.
+  An answer the first mate asked for waits too, unless a captain's message waits on it ("Waiting for an answer").
   A wake kind or a report fact the rule does not know goes at once, so one added later never waits by accident.
 - **Read from facts, never the rule's name.**
   The sort's rule names only the first row that answered: a report filed under "other work waits on this task" can also hold a follow-up or a step's result.

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "merge-notices-ride-along",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Fewer interruptions for a busy first mate",
+      "body": "A busy first mate now takes these with its next turn: an answer it asked a crewmate for, a merge that is only waiting, and a progress report on Careful work that is not ready for review. An answer one of your messages waits on still arrives at once. Fewer turns means less of your plan used. Failed checks, conflicts and anything that needs you still arrive at once.",
+      "noPicture": "Nothing on screen changes; only when the first mate takes a turn does.",
+      "noDocsSite": "No page describes when the first mate takes a turn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

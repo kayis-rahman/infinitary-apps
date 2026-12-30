@@ -2,7 +2,7 @@ import type { InboxRow } from "../storage/inboxStore";
 import type { ReportFacts } from "./reportWakes";
 
 /**
- * Routine reports ride with the first mate's next turn (docs/inbox.md,
+ * Routine reports and merge notices ride with the first mate's next turn (docs/inbox.md,
  * "Routine reports ride along"): which queued wakes may wait, when the lane
  * is due, and which rows one turn takes. Pure, so every small arrangement
  * is checked (`routineWakes.everyOrder.test.ts`).
@@ -73,9 +73,13 @@ function reportMayWait(facts: FactsOf<"report">): boolean {
   for (const [name, value] of Object.entries(facts)) {
     if (value === undefined || (Array.isArray(value) && value.length === 0)) continue;
     // A saved row can hold a fact this build does not know, which goes at once.
-    const says = Object.hasOwn(REPORT_FACT, name)
-      ? REPORT_FACT[name as keyof typeof REPORT_FACT]
-      : "now";
+    const says =
+      // Held for a builder still working: its wake says to start no review yet.
+      name === "carefulUnreviewed" && facts.carefulUnreviewed?.held
+        ? "waits"
+        : Object.hasOwn(REPORT_FACT, name)
+          ? REPORT_FACT[name as keyof typeof REPORT_FACT]
+          : "now";
     if (says === "now") return false;
     if (says === "waits") waits = true;
   }
@@ -85,6 +89,9 @@ function reportMayWait(facts: FactsOf<"report">): boolean {
 /** Whether a wake may wait for the next turn; every kind not named here goes at once. */
 export function mayWait(facts: InboxRow["facts"]): boolean {
   if (facts?.kind === "report") return reportMayWait(facts);
+  if (facts?.kind === "settled") return facts.nothingOwed === true;
+  // An answer a captain's message waits on goes at once anyway (`FirstmateLane.standing`).
+  if (facts?.kind === "requested-response") return true;
   return facts?.kind === "review-unstated" && facts.afterVerdict === true && !facts.filed?.length;
 }
 

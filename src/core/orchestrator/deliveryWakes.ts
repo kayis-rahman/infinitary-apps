@@ -70,6 +70,8 @@ export type DeliveryFacts =
       outcome: string;
       /** A merge that did not go through: the captain saw no card after the click (INF-2913). */
       unseen?: true;
+      /** Nothing here needs the first mate, so the wake may ride its next turn. */
+      nothingOwed?: true;
       refusal?: SettleRefusal;
       /** The Continue tasks the merge filed from its story's after-merge steps (INF-2796). */
       afterMerge?: FiledAfterMergeStep[];

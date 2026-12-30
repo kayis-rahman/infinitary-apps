@@ -75,6 +75,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const waitingKind = (waited: boolean): Report["kind"] => (waited ? "ask" : "routine");
+
 /** One first mate over one inbox, whose turns last until the test ends them. */
 class Bridge {
   readonly faults: string[] = [];
@@ -82,6 +84,8 @@ class Bridge {
   /** The rows of the turn now running. */
   running: InboxRow[] | undefined;
   turns = 0;
+  /** The requests a captain's message still waits on. */
+  readonly waitedFor = new Set<string>();
   /** When the process last became free: its start, or its last turn's end. */
   private freeAt = Date.now();
   private lastTurnEnd: number | undefined;
@@ -114,7 +118,10 @@ class Bridge {
         serveInstructionsAt: () => {},
       },
       context: { forTurn: () => "" },
-      delivery: { waitingOn: () => [], adopt: () => {} },
+      delivery: {
+        waitingOn: (row: InboxRow) => (this.waitedFor.has(row.ref ?? "") ? ["message"] : []),
+        adopt: () => {},
+      },
       takeBacks: { serving: () => {} },
       pictures: { serve: (rows: InboxRow[]) => ({ rows, images: [] }) },
       announceLimitCut: () => {},
@@ -146,6 +153,44 @@ class Bridge {
       name,
       "captain",
     );
+  }
+
+  /** A crewmate's answer to the first mate's request, outside the report orders. */
+  askedAnswer(name: string): void {
+    this.reports.push({
+      name,
+      kind: waitingKind(this.waitedFor.has(name)),
+      at: Date.now(),
+      returned: false,
+      restarted: false,
+      served: 0,
+      handled: 0,
+    });
+    this.inbox.enqueueWake(
+      FIRSTMATE_RECIPIENT,
+      {
+        facts: {
+          kind: "requested-response",
+          requestId: "rq-1",
+          responseId: "rs-1",
+          taskId: name,
+          contributorTask: name,
+          status: "answered",
+          question: "Which split?",
+          excerpt: "The family split.",
+        },
+      },
+      "crewmate-report",
+      name,
+    );
+  }
+
+  drain(): Promise<void> {
+    return this.lane.drainInbox();
+  }
+
+  stop(): void {
+    this.close();
   }
 
   private nameOf(row: InboxRow): Report {
@@ -327,6 +372,26 @@ describe("routine reports ride along", () => {
     },
     120_000,
   );
+
+  // The captain's choice on INA-79: an answer the first mate asked for waits like a routine report
+  // while it is busy, except one a message of theirs waits on.
+  it.each([
+    ["no message waits on it", false],
+    ["a captain's message waits on it", true],
+  ])("serves a requested answer while busy when %s", async (_name, waited) => {
+    const bridge = new Bridge();
+    await bridge.act("captain");
+    await bridge.act("end");
+    if (waited) bridge.waitedFor.add("answer");
+    bridge.askedAnswer("answer");
+    await vi.advanceTimersByTimeAsync(WINDOW);
+    await bridge.drain();
+    expect(bridge.running !== undefined).toBe(waited);
+    await vi.advanceTimersByTimeAsync(AFTER_TURN);
+    await bridge.drain();
+    expect(bridge.running?.map((row) => row.ref)).toEqual(["answer"]);
+    bridge.stop();
+  });
 
   it("finds a report that goes at once behind any number of waiting ones, and strands neither", async () => {
     for (const held of [1, 19, 20, 21, 45]) {

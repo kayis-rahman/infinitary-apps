@@ -7,8 +7,7 @@ import type { WakeFacts } from "./wakes";
  * Which queued wakes may wait for the first mate's next turn (outside request
  * #1748, the approved plan of INF-18611, part 1). The cases are the kinds of
  * wake a busy first mate got in 22 hours on 24-25 December 2026, with how
- * many of each; the captain chose that an answer the first mate asked for
- * comes at once. `routineWakes.crew.test.ts` reads the same facts off the
+ * many of each. `routineWakes.crew.test.ts` reads the same facts off the
  * real sort.
  */
 
@@ -31,6 +30,13 @@ const report = (facts: Partial<Report> = {}): Report => ({
 const FILED = [{ key: "INF-2760", title: "Continue: split wakes.ts", blocks: false }];
 const PROOF = { runId: "run-1", head: "0123456" } as unknown as NonNullable<Report["proofUnread"]>;
 const CAREFUL = { head: "0123456" } as unknown as NonNullable<Report["carefulUnreviewed"]>;
+const settled = (more: { nothingOwed?: true } = {}): WakeFacts => ({
+  kind: "settled",
+  task: TASK,
+  chose: "merge-pr (kept)",
+  outcome: "The kept merge waits.",
+  ...more,
+});
 const findings = { key: "INF-2800", verdict: "findings" } as unknown as NonNullable<
   Report["review"]
 >;
@@ -61,6 +67,28 @@ const WAITS: [string, WakeFacts][] = [
       afterVerdict: true,
     },
   ],
+  // INA-79's count of 4,330 turns: merge waits and check-back reports on Careful work ended without a
+  // tool call, so they ride along like a routine report.
+  ["a merge wait that asks nothing of the first mate", settled({ nothingOwed: true })],
+  [
+    "Careful work whose builder is still working",
+    report({ carefulUnreviewed: { ...CAREFUL, held: true } }),
+  ],
+  // The captain's choice on INA-79: it waits unless a message of theirs waits on it
+  // (`routineWakes.crew.test.ts`).
+  [
+    "704 answers the first mate asked for",
+    {
+      kind: "requested-response",
+      requestId: "rq-41",
+      responseId: "rs-7",
+      taskId: "INF-2696",
+      contributorTask: "INF-2697",
+      status: "answered",
+      question: "Which split keeps the replay numbers still?",
+      excerpt: "The family split: no served word moves.",
+    },
+  ],
 ];
 
 const AT_ONCE: [string, WakeFacts][] = [
@@ -84,6 +112,11 @@ const AT_ONCE: [string, WakeFacts][] = [
   ["10 of them on a task other work waits on", report({ waiting: [HELD], step: true })],
   ["7 with a proof nobody has read", report({ waiting: [HELD], proofUnread: PROOF })],
   ["12 with a Careful version nobody reviews", report({ carefulUnreviewed: CAREFUL })],
+  [
+    "work still running beside an ask for the first mate",
+    report({ carefulUnreviewed: { ...CAREFUL, held: true }, needsFirstmate: "start the next part" }),
+  ],
+  ["a merge outcome that may need the first mate", settled()],
   ["5 of finished work", report({ waiting: [HELD], finished: true })],
   ["2 of an answer still up for the captain", report({ answerUp: "saved" })],
   [
@@ -101,19 +134,6 @@ const AT_ONCE: [string, WakeFacts][] = [
   ["a stall", report({ waiting: [HELD], stall: {} as unknown as NonNullable<Report["stall"]> })],
   ["a blocking verdict still open on its task", report({ waiting: [HELD], review: blocked })],
   ["a report none of whose facts lets it wait", report()],
-  [
-    "167 answers the first mate asked for",
-    {
-      kind: "requested-response",
-      requestId: "rq-41",
-      responseId: "rs-7",
-      taskId: "INF-2696",
-      contributorTask: "INF-2697",
-      status: "answered",
-      question: "Which split keeps the replay numbers still?",
-      excerpt: "The family split: no served word moves.",
-    },
-  ],
   [
     "a reviewer that stopped without the verdict it owes",
     {
