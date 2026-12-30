@@ -747,7 +747,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     const there = ubuntu(record, "on");
     writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
     // The installer outlasts the time limit there.
-    writeFileSync(join(there.bin, "apt-get"), '#!/bin/sh\nif [ "$1" = update ]; then exit 0; fi\nsleep 4\n', { mode: 0o755 });
+    writeFileSync(
+      join(there.bin, "apt-get"),
+      '#!/bin/sh\nif [ "$1" = update ]; then exit 0; fi\nsleep 4\n',
+      { mode: 0o755 },
+    );
     const deb = randomBytes(64_000);
     const builds = new FarBuilds({
       own: () => null,

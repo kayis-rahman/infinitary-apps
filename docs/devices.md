@@ -449,7 +449,16 @@ A Linux home with none to send still makes it, since a Linux computer with Infin
   and "Nothing changed on this computer."
   Otherwise it starts that copy as `work join <link>`, which asks its own yes (`docs/helper.md`, "Joining").
   On Ubuntu 24.04 or 26.04 (`/etc/os-release`, `UBUNTU_PACKAGE_RELEASES`) with none installed, it asks `sudo -n true` before its yes, and an account sudo refuses outright, which is any answer but sudo's words that it needs the password (`SUDO_ASKS_PASSWORD_CASE`, as the look reads them), stops with "Infinitary is not installed on this computer, and this account cannot install software.", "Use an account that can, or install the Infinitary package for this system, then run this command again." and "Nothing changed on this computer."
-  After its yes it gets the Ubuntu package from this Mac with the link's code (`package: "deb"` on `FETCH_APP_PATH`), which answers its SHA-256 in `FETCH_APP_SHA256_HEADER`, says "Installing Infinitary, which may ask for this account's password.", and installs it with `sudo`, which asks the password on the terminal; root runs `apt-get update` first, so old package lists do not end the install in "held broken packages", and a refresh that fails still tries `apt-get install`; a wrong password or a refused install says "Could not install Infinitary on this computer." and "Nothing changed on this computer.".
+  After its yes it gets the Ubuntu package from this Mac with the link's code (`package: "deb"` on `FETCH_APP_PATH`),
+  which answers its SHA-256 in `FETCH_APP_SHA256_HEADER`,
+  says "Installing Infinitary,
+  which may ask for this account's password.",
+  and installs it with `sudo`,
+  which asks the password on the terminal;
+  root runs `apt-get update` first,
+  so old package lists do not end the install in "held broken packages",
+  and a refresh that fails still tries `apt-get install`;
+  a wrong password or a refused install says "Could not install Infinitary on this computer." and "Nothing changed on this computer.".
   Classic sudo asks a password even of an account it then refuses, such as one outside the `sudo` group, so that account stops there, after its password, with nothing installed; sudo-rs refuses that account outright, so it stops before its yes.
   The package waits in this account's own folder while sudo asks, so root copies it into a folder only root writes, checks that copy against the SHA-256 and installs only a copy that matches; one that does not says the same two lines.
   The command reads `dpkg -l` before it asks root, so a failed install that changed no package is the two lines above.

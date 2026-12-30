@@ -157,7 +157,21 @@ A Linux installation updates through the one update reader (`src/core/update/upd
 - **A deb or an rpm.**
   The panel offers Install.
   The app downloads the build into its own data folder, refuses bytes whose SHA-256 is not the published one, saves the crew's work ("Saving work before an update" below), and asks the system for the person's password (`pkexec`).
-  The command that runs then copies the package into a folder only the superuser can write, checks that copy's checksum again before the folder opens for the installer to read, so the bytes it installs are the bytes it checked, and hands it to `apt-get` (after an `apt-get update`, whose failure does not stop the install), `dnf` or, on openSUSE, which has no dnf, `zypper` with `--allow-unsigned-rpm`, as the package carries no signature; each brings anything the package needs, and only a system with none of them falls back to `dpkg` or `rpm`, which bring nothing; it is the one root install a computer that runs work runs too (`rootInstallScript`, `src/core/update/rootInstall.ts`).
+  The command that runs then copies the package into a folder only the superuser can write,
+  checks that copy's checksum again before the folder opens for the installer to read,
+  so the bytes it installs are the bytes it checked,
+  and hands it to `apt-get` (after an `apt-get update`,
+  whose failure does not stop the install),
+  `dnf` or,
+  on openSUSE,
+  which has no dnf,
+  `zypper` with `--allow-unsigned-rpm`,
+  as the package carries no signature;
+  each brings anything the package needs,
+  and only a system with none of them falls back to `dpkg` or `rpm`,
+  which bring nothing;
+  it is the one root install a computer that runs work runs too (`rootInstallScript`,
+  `src/core/update/rootInstall.ts`).
   The app then writes its channel marker with the version it installed and starts again.
 - **A deb or an rpm with no password.**
   Each package ships its own updater, which a person may let run with no password once (`docs/linux-packages.md`, "Updates with no password").
