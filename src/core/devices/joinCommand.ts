@@ -302,12 +302,15 @@ function printable(script: string): string {
  * copy can change while sudo asks the password, so root copies it into a
  * folder only root writes and installs that copy only if it matches. The
  * folder opens to apt's unprivileged reader only after the copy matched, as
- * in `rootInstallScript`: `$1` could name a file only root may read. Where
+ * in `rootInstallScript`: `$1` could name a file only root may read. Stale
+ * package lists can end the install in "held broken packages", so they are
+ * refreshed first; a refresh that fails, as with one unreachable source, still
+ * tries the install. Where
  * systemd does not run, linger fails and the install still stands: the
  * command names the sudo line after it joins.
  */
 export const UBUNTU_INSTALL =
-  'd="$(mktemp -d)" || exit 1; cp "$1" "$d/i.deb" && chmod 644 "$d/i.deb" && printf "%s  %s\\n" "$3" "$d/i.deb" | sha256sum -c --status && chmod 755 "$d" && DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$d/i.deb"; r=$?; rm -rf "$d"; [ "$r" = 0 ] || exit "$r"; loginctl enable-linger "$2" 2>/dev/null || :';
+  'd="$(mktemp -d)" || exit 1; cp "$1" "$d/i.deb" && chmod 644 "$d/i.deb" && printf "%s  %s\\n" "$3" "$d/i.deb" | sha256sum -c --status && chmod 755 "$d" && { apt-get update || :; } && DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$d/i.deb"; r=$?; rm -rf "$d"; [ "$r" = 0 ] || exit "$r"; loginctl enable-linger "$2" 2>/dev/null || :';
 
 /** What a Linux computer lacks for the AppImage, as one word the command's `printf %b` gives back. */
 const LINUX_NEEDS_SCRIPT = printable(LINUX_TOOL_NEEDS.join("\n"));

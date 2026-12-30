@@ -74,6 +74,7 @@ export function standInSudo(account: Account) {
       ...check,
     ]);
   tool("apt-get", [
+    'if [ "$1" = update ]; then exit 0; fi',
     'for arg in "$@"; do deb="$arg"; done',
     `cp "$deb" ${q(join(at, "installed.deb"))}`,
   ]);

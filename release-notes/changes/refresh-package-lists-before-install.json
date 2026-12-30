@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "refresh-package-lists-before-install",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Adding an Ubuntu computer no longer fails on old package lists",
+      "body": "Before Infinitary installs its Ubuntu package, it now refreshes the computer's package lists. This covers the Run a command there line, adding a computer by its address, and updates. A computer whose lists were old could end with a held broken packages error.",
+      "noPicture": "No screen changes: the install runs apt-get update before it installs.",
+      "noDocsSite": "The docs site describes adding a computer, not the apt steps the install runs.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -110,6 +110,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       'exec "$@"',
     ]);
     tool("apt-get", [
+      'if [ "$1" = update ]; then exit 0; fi',
       `printf '%s\\n' "$*" >> ${asked("apt-get")}`,
       'for f in "$@"; do deb="$f"; done',
       `cp "$deb" ${asked("installed.deb")}`,
@@ -643,7 +644,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     const aptGet = readFileSync(join(there.bin, "apt-get"));
     writeFileSync(
       join(there.bin, "apt-get"),
-      `#!/bin/sh\nprintf '%s\\n' "$*" >> ${shellWord(join(record, "apt-get"))}\nexit 1\n`,
+      `#!/bin/sh\nif [ "$1" = update ]; then exit 0; fi\nprintf '%s\\n' "$*" >> ${shellWord(join(record, "apt-get"))}\nexit 1\n`,
     );
     const installerRan = caughtUpOnce(() => existsSync(join(record, "apt-get")));
     let heardNow = at.said.length;
@@ -687,7 +688,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     );
     writeFileSync(
       join(there.bin, "apt-get"),
-      `#!/bin/sh\nsleep "$(cat ${shellWord(installFor)})"\nprintf ran > ${shellWord(join(record, "apt-ran"))}\n`,
+      `#!/bin/sh\nif [ "$1" = update ]; then exit 0; fi\nsleep "$(cat ${shellWord(installFor)})"\nprintf ran > ${shellWord(join(record, "apt-ran"))}\n`,
       { mode: 0o755 },
     );
     const deb = randomBytes(64_000);
@@ -746,7 +747,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     const there = ubuntu(record, "on");
     writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
     // The installer outlasts the time limit there.
-    writeFileSync(join(there.bin, "apt-get"), "#!/bin/sh\nsleep 4\n", { mode: 0o755 });
+    writeFileSync(join(there.bin, "apt-get"), '#!/bin/sh\nif [ "$1" = update ]; then exit 0; fi\nsleep 4\n', { mode: 0o755 });
     const deb = randomBytes(64_000);
     const builds = new FarBuilds({
       own: () => null,
@@ -825,9 +826,11 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         `while [ ! -e ${shellWord(release)} ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done`,
       ];
       if (during === "apt-get")
-        writeFileSync(join(there.bin, "apt-get"), ["#!/bin/sh", ...waits, ""].join("\n"), {
-          mode: 0o755,
-        });
+        writeFileSync(
+          join(there.bin, "apt-get"),
+          ["#!/bin/sh", 'if [ "$1" = update ]; then exit 0; fi', ...waits, ""].join("\n"),
+          { mode: 0o755 },
+        );
       const program = join(record, "program");
       writeFileSync(
         program,

@@ -64,6 +64,7 @@ function installer(
   options: {
     swapAfterCheck?: boolean;
     aptExit?: number;
+    updateExit?: number;
     lingerExit?: number;
     home?: boolean;
     join?: boolean;
@@ -107,6 +108,8 @@ function installer(
       : []),
   ]);
   tool("apt-get", [
+    `printf '%s\\n' "$1" >> ${file("apt-calls")}`,
+    `if [ "$1" = update ]; then exit ${options.updateExit ?? 0}; fi`,
     `printf '%s\\n' "$@" > ${file("apt-args")}`,
     'for arg in "$@"; do deb="$arg"; done',
     `${statMode} "$(dirname "$deb")" "$deb" > ${file("modes")}`,
@@ -201,6 +204,19 @@ describe("the Ubuntu address install's private copy", () => {
       }
   });
 
+  // The captain's task "Refresh package lists in the join command": on an image with old lists
+  // apt ends in "held broken packages" until `apt-get update` has run.
+  it("refreshes apt's lists before installing, and installs even where the refresh fails", () => {
+    for (const via of ["home", "work", "join"] as const)
+      for (const updateExit of [0, 100]) {
+        const at = installer({ home: via === "home", join: via === "join", updateExit });
+        const ran = at.run();
+        const named = `${via}, update exits ${updateExit}`;
+        expect(ran.status, `${named}: ${ran.stderr}`).toBe(0);
+        expect(readFileSync(join(at.at, "apt-calls"), "utf8"), named).toBe("update\ninstall\n");
+      }
+  });
+
   it("installs the home's checked update and leaves its download and linger alone", () => {
     const at = installer({ home: true });
     const ran = at.run();
@@ -281,6 +297,7 @@ async function stage(
       'exec shasum -a 256 "$@"',
     ]);
   tool("apt-get", [
+    'if [ "$1" = update ]; then exit 0; fi',
     'for arg in "$@"; do deb="$arg"; done',
     `cp "$deb" ${file("installed.deb")}`,
     `exit ${options.aptExit ?? 0}`,

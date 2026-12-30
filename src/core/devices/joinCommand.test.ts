@@ -252,6 +252,7 @@ function linuxTools(has: LinuxStandIns): string {
   if (has.apt) {
     tool("apt-cache", [`exit ${has.apt.t64 ? 0 : 100}`]);
     tool("apt-get", [
+      'if [ "$1" = update ]; then exit 0; fi',
       `printf '%s\\n' "$*" >> ${record("apt-get")}`,
       // The package it installs, by its last word, and the program it puts in place.
       'for f in "$@"; do deb="$f"; done',

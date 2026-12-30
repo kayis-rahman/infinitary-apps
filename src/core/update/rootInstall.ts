@@ -56,6 +56,10 @@ export function rootInstallScript(options: { work: boolean }): string {
     'case "$kind" in',
     "  deb)",
     "    if command -v apt-get >/dev/null 2>&1; then",
+    // Stale package lists can end the install in "held broken packages". One
+    // unreachable source must not stop it, and the refresh's own words would
+    // read as the installer's (`stoppedInstallerProblem`).
+    "      apt-get update >/dev/null 2>&1 || :",
     '      apt-get install -y --allow-downgrades "$pkg"',
     "    else",
     '      dpkg -i "$pkg"',
