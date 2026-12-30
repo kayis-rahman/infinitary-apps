@@ -568,7 +568,7 @@ describe("what a kept merge's wait shows", () => {
     const world = approved();
     seedDelivery(world.tasks, TASK, {
       mergeAuthorization: standingApproval(),
-      checks: { headSha: HEAD, items: [{ name: "linux-checks", state }] },
+      checks: { headSha: HEAD, absenceDeclared: false, items: [{ name: "linux-checks", state }] },
     });
     world.merge = async () => ({ ok: false, text: "The merge did not go out.", stop });
     await world.settle.reportCardSettle(TASK, "merge-pr");
