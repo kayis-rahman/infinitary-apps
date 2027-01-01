@@ -2,9 +2,9 @@ import type { InboxRow } from "../storage/inboxStore";
 import type { ReportFacts } from "./reportWakes";
 
 /**
- * Routine reports ride with the first mate's next turn (docs/inbox.md,
- * "Routine reports ride along"): which queued wakes may wait, when the lane
- * is due, and which rows one turn takes. Pure, so every small arrangement
+ * Routine reports and merge notices ride with the first mate's next turn
+ * (docs/inbox.md, "Routine reports ride along"): which queued wakes may
+ * wait, when the lane is due, and which rows one turn takes. Pure, so every small arrangement
  * is checked (`routineWakes.everyOrder.test.ts`).
  */
 
@@ -85,6 +85,7 @@ function reportMayWait(facts: FactsOf<"report">): boolean {
 /** Whether a wake may wait for the next turn; every kind not named here goes at once. */
 export function mayWait(facts: InboxRow["facts"]): boolean {
   if (facts?.kind === "report") return reportMayWait(facts);
+  if (facts?.kind === "settled") return facts.nothingOwed === true;
   return facts?.kind === "review-unstated" && facts.afterVerdict === true && !facts.filed?.length;
 }
 

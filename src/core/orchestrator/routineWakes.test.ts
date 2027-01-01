@@ -31,6 +31,13 @@ const report = (facts: Partial<Report> = {}): Report => ({
 const FILED = [{ key: "INF-2760", title: "Continue: split wakes.ts", blocks: false }];
 const PROOF = { runId: "run-1", head: "0123456" } as unknown as NonNullable<Report["proofUnread"]>;
 const CAREFUL = { head: "0123456" } as unknown as NonNullable<Report["carefulUnreviewed"]>;
+const settled = (more: { nothingOwed?: true } = {}): WakeFacts => ({
+  kind: "settled",
+  task: TASK,
+  chose: "merge-pr (kept)",
+  outcome: "The kept merge waits.",
+  ...more,
+});
 const findings = { key: "INF-2800", verdict: "findings" } as unknown as NonNullable<
   Report["review"]
 >;
@@ -61,6 +68,8 @@ const WAITS: [string, WakeFacts][] = [
       afterVerdict: true,
     },
   ],
+  // Intent: a merge wait the host settles on its own leaves the first mate nothing to do.
+  ["a merge wait that asks nothing of the first mate", settled({ nothingOwed: true })],
 ];
 
 const AT_ONCE: [string, WakeFacts][] = [
@@ -84,6 +93,7 @@ const AT_ONCE: [string, WakeFacts][] = [
   ["10 of them on a task other work waits on", report({ waiting: [HELD], step: true })],
   ["7 with a proof nobody has read", report({ waiting: [HELD], proofUnread: PROOF })],
   ["12 with a Careful version nobody reviews", report({ carefulUnreviewed: CAREFUL })],
+  ["a merge outcome that may need the first mate", settled()],
   ["5 of finished work", report({ waiting: [HELD], finished: true })],
   ["2 of an answer still up for the captain", report({ answerUp: "saved" })],
   [

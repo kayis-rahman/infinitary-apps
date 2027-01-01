@@ -30,6 +30,7 @@ import type { MergeAuthorization, MergeWait, TaskRecord } from "../storage/taskR
 import type { CrewCore } from "./crewCore";
 import { CrewFacts } from "./crewFacts";
 import { longChecksWake, restingNotedLine } from "./restingBuilder";
+import { mayWait } from "./routineWakes";
 import { renderWake, WAKE_KINDS, type WakeFacts } from "./wakes";
 
 const NEWER = "b".repeat(40);
@@ -394,13 +395,14 @@ describe("the first mate's wake when a resting change's checks run past the watc
   };
 
   it("says the change waits for a batch when only the batch line's mark is pending", () => {
-    const outcome = outcomeOf(
-      timedOut([
-        { name: "linux-checks", state: "success" },
-        { name: "mac-checks", state: "success" },
-        { name: "infinitary/queue", state: "pending" },
-      ]),
-    );
+    const waiting = timedOut([
+      { name: "linux-checks", state: "success" },
+      { name: "mac-checks", state: "success" },
+      { name: "infinitary/queue", state: "pending" },
+    ]);
+    const outcome = outcomeOf(waiting);
+    // It asks nothing of a busy first mate, so it rides its next turn (docs/inbox.md).
+    expect(mayWait(longChecksWake(record, waiting)?.facts)).toBe(true);
     expect(outcome).toContain("whose own checks have finished");
     expect(outcome).toContain("the change waits for a batch to take it");
     expect(outcome).not.toContain("still run");

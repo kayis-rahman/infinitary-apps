@@ -16,6 +16,7 @@ import { SETTLE_FOLD } from "../tasks/taskFeed";
 import { TaskService } from "../tasks/taskService";
 import { keptFeedSaid, openWorkPart } from "./mergeAuthorization";
 import type { MergeIssuer } from "./mergeIssuerWords";
+import { waitAsksNothing } from "./mergeWaits";
 import { localConflictFills } from "./settleCardFacts";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { MergeActor } from "./settleRefusals";
@@ -212,7 +213,11 @@ export class SettleReports {
       taskId,
       title,
       confirm ? `${mode} (confirmed)` : mode,
-      { ...result, text: result.text },
+      {
+        ...result,
+        nothingOwed:
+          kept !== undefined && waitAsksNothing(kept, currentCheckStatus(record?.delivery)),
+      },
       afterMerge,
       clicked,
       firstmateSteps,
@@ -318,7 +323,7 @@ export class SettleReports {
     taskId: string,
     title: string,
     chose: string,
-    result: SettleOutcome & { issuer?: MergeIssuer },
+    result: SettleOutcome & { issuer?: MergeIssuer; nothingOwed?: boolean },
     afterMerge: FiledAfterMergeStep[] = [],
     clicked = true,
     firstmateSteps: FirstmateAfterMergeStep[] = [],
@@ -343,6 +348,8 @@ export class SettleReports {
             ? { unseen: true as const }
             : {}),
           ...(result.refusal ? { refusal: result.refusal } : {}),
+          // A refusal carries ways out the first mate takes.
+          ...(result.nothingOwed && !result.refusal ? { nothingOwed: true as const } : {}),
           ...(afterMerge.length ? { afterMerge } : {}),
           ...(firstmateSteps.length ? { firstmateSteps } : {}),
           ...(unfiledSteps.length ? { unfiledSteps } : {}),

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "merge-notices-ride-along",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Fewer interruptions about merges that are only waiting",
+      "body": "A busy first mate now takes a notice that a merge is only waiting with its next turn, which uses less of your plan. Failed checks, refusals and anything that needs you still arrive at once, as does a conflict unless its crewmate was already sent to fix it.",
+      "noPicture": "Nothing on screen changes; only when the first mate takes a turn does.",
+      "noDocsSite": "No page describes when the first mate takes a turn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

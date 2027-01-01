@@ -186,6 +186,7 @@ export function longChecksWake(
       // i18n-exempt: the kept merge's settle name, as its other wakes give it to the first mate
       chose: "merge-pr (kept)",
       outcome,
+      nothingOwed: true,
     },
     once: `kept-checks-long:${record.id}:${facts.head}`,
   };

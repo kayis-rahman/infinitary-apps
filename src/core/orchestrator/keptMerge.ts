@@ -20,7 +20,7 @@ import {
   standingAuthorization,
 } from "./mergeAuthorization";
 import { approvalOwner, askedHead, offerHead } from "./mergeIssuerWords";
-import { retryAfter, wakesFirstmate } from "./mergeWaits";
+import { retryAfter, waitAsksNothing, wakesFirstmate } from "./mergeWaits";
 import { pinnedRequestRepo } from "./publicationRepo";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { SettleLocks } from "./settleLocks";
@@ -422,6 +422,8 @@ export class KeptMerge {
       {
         ...result,
         issuer,
+        // A repair stop the crewmate already holds needs no word from the first mate.
+        nothingOwed: sent || waitAsksNothing(wait, currentCheckStatus(record?.delivery)),
         text: `${result.text}\n\n${sent ? keptStopSentNote(head, issuer) : keptNote(issuer, wait, head, place, currentCheckStatus(record?.delivery), this.approvals.batchWarning(taskId, wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(record?.delivery)), exactOffer, record?.delivery?.pullReview)}`,
       },
       [],

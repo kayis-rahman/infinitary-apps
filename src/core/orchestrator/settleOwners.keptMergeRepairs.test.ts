@@ -60,6 +60,7 @@ import { CardChoiceUnavailableError } from "./cardActions";
 import type { PrOutcome } from "./changeMerge";
 import { ASSESSMENT_BOUND_MS, keptFeedLine, keptStopSentNote } from "./mergeAuthorization";
 import type { ReviewerChooser } from "./reviewerChoice";
+import { mayWait } from "./routineWakes";
 import { Ticker } from "./ticker";
 import { GUIDANCE_MARK_WORDS, renderWake } from "./wakes";
 
@@ -1314,6 +1315,11 @@ describe("CrewSupervisor", () => {
       expect(
         harness.ops.filter((line) => line.includes(keptStopSentNote(APPROVED, "captain"))),
       ).toHaveLength(1);
+      // Intent: the crewmate already holds this stop, so the first mate's notice of it can wait.
+      const notice = harness.opWakes.find(({ line }) =>
+        line.includes(keptStopSentNote(APPROVED, "captain")),
+      );
+      expect(mayWait(notice?.wake.facts)).toBe(true);
       await repairTurn(harness, async () => {});
       expect(harness.forge.sends).toBe(1);
       expect(harness.authorization()?.waiting).toMatchObject({ on: "host-removed" });

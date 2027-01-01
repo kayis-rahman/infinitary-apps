@@ -559,7 +559,7 @@ A crewmate reports through a shell command, and a command that outlasts its shel
 
 ## Routine reports ride along
 
-While the first mate is busy, a report that asks nothing of it starts no turn of its own and goes, whole, with its next turn (#1748).
+While the first mate is busy, a report or a merge notice that asks nothing of it starts no turn of its own and goes, whole, with its next turn (#1748).
 Every turn reads the whole conversation again, so a turn for each routine report is the largest cost of a big crew.
 The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it for its own turns and for a captain's live message.
 
@@ -570,7 +570,12 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   A report on a task that other started work waits on,
   a report made while the task's review stands at findings,
   a report no row of the sort but its last two answered (`stopped`),
-  and a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed.
+  a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed,
+  and a merge notice that asks nothing of the first mate (`settled` with `nothingOwed`):
+  the host reads long checks again,
+  runs a kept merge again on its own (`waitAsksNothing` in `mergeWaits.ts`),
+  or has already sent the crewmate the stop to repair.
+  A failed check or a refusal goes at once, and so does a conflict nobody was sent to repair.
 - **What never waits.**
   Everything else.
   A report that may wait goes at once when it also carries filed follow-ups,

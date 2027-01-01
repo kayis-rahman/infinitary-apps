@@ -13,6 +13,8 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { MergeAuthorization } from "../storage/taskRecords";
 import type { MergeGuard, MergeStop, PrOutcome } from "./changeMerge";
 import { PULL_NOT_THE_TASKS } from "./keptApproval";
+import { mayWait } from "./routineWakes";
+import type { WakeFacts } from "./wakes";
 
 const OTHER_HEAD = "b".repeat(40);
 
@@ -555,6 +557,24 @@ describe("what a kept merge's wait shows", () => {
       if (!unseen) expect(world.wakes[0]).not.toHaveProperty("unseen");
     },
   );
+
+  // Intent: fewer first-mate turns that act on nothing. A wait the host settles by itself asks
+  // nothing, so its wake may ride the next turn; a stop someone must act on goes at once.
+  it.each<[string, MergeStop, "failure" | "pending", boolean]>([
+    ["checks still running", "checks", "pending", true],
+    ["a failed check", "checks", "failure", false],
+    ["a conflict", "conflict", "pending", false],
+  ])("lets a kept merge's wake wait only for %s", async (_name, stop, state, waits) => {
+    const world = approved();
+    seedDelivery(world.tasks, TASK, {
+      mergeAuthorization: standingApproval(),
+      checks: { headSha: HEAD, absenceDeclared: false, items: [{ name: "linux-checks", state }] },
+    });
+    world.merge = async () => ({ ok: false, text: "The merge did not go out.", stop });
+    await world.settle.reportCardSettle(TASK, "merge-pr");
+    expect(world.wakes).toHaveLength(1);
+    expect(mayWait(world.wakes[0] as WakeFacts)).toBe(waits);
+  });
 
   it("raises no card while the approval waits, and merges when the gates pass", async () => {
     const world = approved();
