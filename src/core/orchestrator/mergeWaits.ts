@@ -39,7 +39,7 @@ export function wakesFirstmate(wait: MergeWait): boolean {
 /**
  * The waits whose wake asks nothing of the first mate (docs/inbox.md, "Routine
  * reports ride along"): the host reads again or runs the merge again by itself.
- * Checks and open work ask nothing only while no check has failed.
+ * Checks ask nothing only while none has failed.
  */
 const ASKS_NOTHING: ReadonlySet<MergeWait> = new Set([
   "allowance",
@@ -51,6 +51,6 @@ const ASKS_NOTHING: ReadonlySet<MergeWait> = new Set([
 ]);
 
 export function waitAsksNothing(wait: MergeWait, checks: string | undefined): boolean {
-  if (wait === "checks" || wait === "open-work") return checks !== "red";
+  if (wait === "checks") return checks !== "red";
   return ASKS_NOTHING.has(wait);
 }
