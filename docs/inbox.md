@@ -571,6 +571,7 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   a report made while the task's review stands at findings,
   a report no row of the sort but its last two answered (`stopped`),
   a reviewer's note after its verdict on the version it was given (`afterVerdict`), unless it lists follow-ups it filed,
+  a report on Careful work whose builder is still working (`carefulUnreviewed.held`), which says to start no review yet,
   and a merge notice that asks nothing of the first mate (`settled` with `nothingOwed`):
   the host reads long checks again,
   runs a kept merge again on its own (`waitAsksNothing` in `mergeWaits.ts`),
@@ -584,7 +585,8 @@ The rule is `src/core/orchestrator/routineWakes.ts`; `FirstmateLane` reads it fo
   an ask for the first mate,
   a wait on the captain with no card,
   an unstarted wait,
-  an unread proof or Careful version,
+  an unread proof,
+  a Careful version ready for review,
   a stall,
   or the captain's own words.
   So do a blocked review, a missing verdict and an answer the first mate asked for.

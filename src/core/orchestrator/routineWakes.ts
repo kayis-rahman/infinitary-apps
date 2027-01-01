@@ -72,10 +72,16 @@ function reportMayWait(facts: FactsOf<"report">): boolean {
   let waits = false;
   for (const [name, value] of Object.entries(facts)) {
     if (value === undefined || (Array.isArray(value) && value.length === 0)) continue;
+    // Beside held work a refused review is only for later; an unread proof still needs it now.
+    if (name === "unstartedReview" && facts.carefulUnreviewed?.held && !facts.proofUnread) continue;
     // A saved row can hold a fact this build does not know, which goes at once.
-    const says = Object.hasOwn(REPORT_FACT, name)
-      ? REPORT_FACT[name as keyof typeof REPORT_FACT]
-      : "now";
+    const says =
+      // Held for a builder still working: its wake says to start no review yet.
+      name === "carefulUnreviewed" && facts.carefulUnreviewed?.held
+        ? "waits"
+        : Object.hasOwn(REPORT_FACT, name)
+          ? REPORT_FACT[name as keyof typeof REPORT_FACT]
+          : "now";
     if (says === "now") return false;
     if (says === "waits") waits = true;
   }

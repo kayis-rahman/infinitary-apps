@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "careful-progress-rides-along",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Fewer interruptions about work still being built",
+      "body": "A busy first mate now takes a progress report on Careful work that is not ready for review with its next turn, which uses less of your plan. A report that asks for something still arrives at once.",
+      "noPicture": "Nothing on screen changes; only when the first mate takes a turn does.",
+      "noDocsSite": "No page describes when the first mate takes a turn.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
